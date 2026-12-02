@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
 import type { DragEvent, FormEvent } from 'react'
 import { api, demo, estados, expiredLogin, fuentes, tipos, getSession, session, siguientesEstados } from './api'
 import type { Estado, Input, Lead, Session, Tipo } from './api'
@@ -273,7 +272,7 @@ function Metrics() {
     <div className="grid">{chart('Leads por estado',data.por_estado)}{chart('Leads por fuente',data.por_fuente)}</div></>}</>
 }
 
-function App(){
+export default function CRM(){
   const [path,setPath]=useState(route)
   const [user,setUser]=useState(getSession)
   useEffect(()=>{
@@ -294,5 +293,3 @@ function App(){
     <div className="account"><span>{user.usuario.username} · {label(user.usuario.rol)}</span><button className="secondary" onClick={()=>{session(null);setUser(null);go('/login')}}>Cerrar sesión</button></div></div></header>
     <main className="shell content">{content}</main></>
 }
-
-createRoot(document.getElementById('root')!).render(<App/>)

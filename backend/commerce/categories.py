@@ -68,6 +68,7 @@ class AdminCategoryDetail(AdminCategoryMixin, generics.RetrieveUpdateDestroyAPIV
 
     def perform_destroy(self, instance):
         try:
-            instance.delete()
+            with transaction.atomic():
+                instance.delete()
         except (ProtectedError, IntegrityError) as exc:
             raise ValidationError({"categoria": "Reasigná los productos o desactivá la categoría."}) from exc

@@ -23,11 +23,13 @@ const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const staffKey = 'crm-session'
 const sessionKey = demo ? 'crm-session-demo' : staffKey
 export const expiredLogin = '/login?motivo=sesion'
-export const getSession = (): Session | null => JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
 export const getStaffSession = (): Session | null => {
   const existing = JSON.parse(sessionStorage.getItem(staffKey) || 'null') as Session | null
   return existing?.access === 'demo' ? null : existing
 }
+export const getSession = (): Session | null => demo
+  ? JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
+  : getStaffSession()
 function saveSession(key: string, value: Session | null) {
   if (value) sessionStorage.setItem(key, JSON.stringify(value))
   else sessionStorage.removeItem(key)
