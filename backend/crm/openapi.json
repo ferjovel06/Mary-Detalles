@@ -161,6 +161,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -217,8 +227,19 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "El vendedor registra leads para sí mismo. El administrador puede asignar a un vendedor activo o dejar el lead sin asignar."
       }
     },
     "/api/leads/{pk}/": {
@@ -261,8 +282,18 @@
               }
             }
           },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "El lead no existe.",
+            "description": "El lead no existe o no es visible para el usuario.",
             "content": {
               "application/json": {
                 "schema": {
@@ -327,8 +358,18 @@
               }
             }
           },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "El lead no existe.",
+            "description": "El lead no existe o no es visible para el usuario.",
             "content": {
               "application/json": {
                 "schema": {
@@ -337,7 +378,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Conserva el estado. El administrador puede cambiar la asignación. Omitir el campo de asignación conserva el valor existente."
       }
     },
     "/api/health/": {
@@ -1959,6 +2001,325 @@
           }
         }
       }
+    },
+    "/api/leads/{pk}/estado/": {
+      "parameters": [
+        {
+          "name": "pk",
+          "in": "path",
+          "required": true,
+          "description": "Identificador del lead.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Cambiar el estado del lead",
+        "operationId": "cambiarEstadoLead",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoLeadEntrada"
+              },
+              "example": {
+                "estado": "contactado"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lead con el estado actualizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lead"
+                },
+                "example": {
+                  "id": 15,
+                  "nombre": "Ana Ejemplo",
+                  "correo": "ana@example.test",
+                  "telefono": "80000015",
+                  "interes": "Taza personalizada",
+                  "mensaje": "",
+                  "fuente": "web",
+                  "estado": "contactado",
+                  "asignado_a": "vendedor",
+                  "creado_en": "2026-11-29T16:00:00-06:00",
+                  "actualizado_en": "2026-12-02T11:10:00-06:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de validación por campo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El lead no existe o no es visible para el usuario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Transiciones: nuevo → contactado → cotizado → ganado o perdido. Enviar el estado actual es idempotente."
+      }
+    },
+    "/api/leads/{pk}/interacciones/": {
+      "parameters": [
+        {
+          "name": "pk",
+          "in": "path",
+          "required": true,
+          "description": "Identificador del lead.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Interacciones"
+        ],
+        "summary": "Consultar historial del lead",
+        "operationId": "listarInteracciones",
+        "responses": {
+          "200": {
+            "description": "Historial del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Interaccion"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 1,
+                    "lead": 15,
+                    "tipo": "llamada",
+                    "nota": "La clienta solicitó información.",
+                    "fecha": "2026-12-02T11:00:00-06:00",
+                    "registrada_por": "vendedor"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El lead no existe o no es visible para el usuario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Interacciones"
+        ],
+        "summary": "Registrar un contacto",
+        "operationId": "registrarInteraccion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteraccionEntrada"
+              },
+              "example": {
+                "tipo": "llamada",
+                "nota": "La clienta solicitó información.",
+                "fecha": "2026-12-02T11:00:00-06:00"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Interacción registrada con el usuario autenticado como autor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Interaccion"
+                },
+                "example": {
+                  "id": 1,
+                  "lead": 15,
+                  "tipo": "llamada",
+                  "nota": "La clienta solicitó información.",
+                  "fecha": "2026-12-02T11:00:00-06:00",
+                  "registrada_por": "vendedor"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de validación por campo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El lead no existe o no es visible para el usuario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metricas/": {
+      "get": {
+        "tags": [
+          "Métricas"
+        ],
+        "summary": "Consultar indicadores del CRM",
+        "operationId": "consultarMetricas",
+        "responses": {
+          "200": {
+            "description": "Totales y porcentaje de leads ganados. Acceso de administrador.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metricas"
+                },
+                "example": {
+                  "total": 2,
+                  "por_estado": {
+                    "nuevo": 1,
+                    "contactado": 0,
+                    "cotizado": 0,
+                    "ganado": 1,
+                    "perdido": 0
+                  },
+                  "por_fuente": {
+                    "whatsapp": 0,
+                    "instagram": 0,
+                    "facebook": 0,
+                    "web": 2,
+                    "presencial": 0,
+                    "referido": 0,
+                    "otro": 0
+                  },
+                  "tasa_conversion": 50
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT ausente, inválido o vencido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El usuario no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2434,6 +2795,189 @@
           "creado_en": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "EstadoLeadEntrada": {
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "contactado",
+              "cotizado",
+              "ganado",
+              "perdido"
+            ]
+          }
+        }
+      },
+      "InteraccionEntrada": {
+        "type": "object",
+        "required": [
+          "tipo",
+          "nota",
+          "fecha"
+        ],
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "llamada",
+              "whatsapp",
+              "correo",
+              "reunion"
+            ]
+          },
+          "nota": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Interaccion": {
+        "type": "object",
+        "required": [
+          "id",
+          "lead",
+          "tipo",
+          "nota",
+          "fecha",
+          "registrada_por"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lead": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "llamada",
+              "whatsapp",
+              "correo",
+              "reunion"
+            ]
+          },
+          "nota": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrada_por": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Metricas": {
+        "type": "object",
+        "required": [
+          "total",
+          "por_estado",
+          "por_fuente",
+          "tasa_conversion"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "por_estado": {
+            "type": "object",
+            "required": [
+              "nuevo",
+              "contactado",
+              "cotizado",
+              "ganado",
+              "perdido"
+            ],
+            "properties": {
+              "nuevo": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "contactado": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cotizado": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ganado": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "perdido": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "por_fuente": {
+            "type": "object",
+            "required": [
+              "whatsapp",
+              "instagram",
+              "facebook",
+              "web",
+              "presencial",
+              "referido",
+              "otro"
+            ],
+            "properties": {
+              "whatsapp": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "instagram": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "facebook": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "web": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "presencial": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "referido": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "otro": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "tasa_conversion": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
           }
         }
       }

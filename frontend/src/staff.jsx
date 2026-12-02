@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getSession, session } from './api'
+import { getStaffSession, staffSession } from './api'
 import { browse, login, manage, photoSource, rows, useResource } from './commerce-api'
 
 const base = '#/gestion'
@@ -507,7 +507,7 @@ function StaffContent({ path, admin, user }) {
 }
 
 export default function Staff({ path }) {
-  const [user, setUser] = useState(getSession)
+  const [user, setUser] = useState(getStaffSession)
   useEffect(() => {
     const onExpired = () => setUser(null)
     window.addEventListener('commerce-session-ended', onExpired)
@@ -515,7 +515,7 @@ export default function Staff({ path }) {
   }, [])
 
   function updateUser(value) {
-    session(value)
+    staffSession(value)
     setUser(value)
   }
 

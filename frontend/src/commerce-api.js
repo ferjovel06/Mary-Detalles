@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getSession, session } from './api'
+import { getStaffSession, staffSession } from './api'
 
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
@@ -10,7 +10,7 @@ function errorText(value) {
 }
 
 async function request(path, { method = 'GET', data, staff = false, signal } = {}) {
-  const token = staff ? getSession()?.access : null
+  const token = staff ? getStaffSession()?.access : null
   const multipart = data instanceof FormData
   const response = await fetch(base + '/api' + path, {
     method,
@@ -24,8 +24,8 @@ async function request(path, { method = 'GET', data, staff = false, signal } = {
   })
   const result = await response.json().catch(() => null)
   if (!response.ok) {
-    if (staff && response.status === 401) {
-      session(null)
+    if (staff && response.status === 401 && token && token === getStaffSession()?.access) {
+      staffSession(null)
       window.dispatchEvent(new Event('commerce-session-ended'))
     }
     throw new Error(errorText(result?.detail ?? result) || 'No pudimos procesar la solicitud. HTTP ' + response.status)
