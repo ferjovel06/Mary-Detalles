@@ -80,6 +80,15 @@ class QuoteAPITests(APITestCase):
         self.assertIn("nombre", response.data)
         self.assertIn("telefono", response.data)
 
+    def test_public_request_validates_phone_format_and_requires_details(self):
+        response = self.client.post(
+            self.public_url, {**self.payload, "telefono": "llamar 80000007", "detalles": " "},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(set(response.data), {"telefono", "detalles"})
+        self.assertEqual(SolicitudCotizacion.objects.count(), 2)
+
     def test_public_request_rejects_product_from_another_branch(self):
         response = self.client.post(
             self.public_url, {**self.payload, "producto": self.other_product.pk}, format="json",
@@ -112,6 +121,12 @@ class QuoteAPITests(APITestCase):
         response = self.client.get(self.management_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual([quote["id"] for quote in response.data], [self.other_quote.pk, self.quote.pk])
+        filtered = self.client.get(self.management_url, {"sucursal": self.other_branch.pk})
+        self.assertEqual([quote["id"] for quote in filtered.data], [self.other_quote.pk])
+
+        self.client.force_authenticate(self.seller)
+        excluded = self.client.get(self.management_url, {"sucursal": self.other_branch.pk})
+        self.assertEqual(excluded.data, [])
 
     def test_branch_seller_can_update_state_and_add_attributed_observation(self):
         self.client.force_authenticate(self.seller)

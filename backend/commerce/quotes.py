@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.db import models
 from rest_framework import generics, serializers, status
@@ -52,9 +54,17 @@ class ObservacionSolicitud(models.Model):
 
 
 class PublicQuoteSerializer(serializers.ModelSerializer):
+    detalles = serializers.CharField(max_length=2000)
+
     class Meta:
         model = SolicitudCotizacion
         fields = ("nombre", "telefono", "sucursal", "producto", "detalles")
+
+    def validate_telefono(self, telefono):
+        digits = re.sub(r"[^0-9]", "", telefono)
+        if not re.fullmatch(r"\+?[0-9][0-9 ()-]*", telefono) or not 8 <= len(digits) <= 15:
+            raise serializers.ValidationError("Ingresá un teléfono válido con 8 a 15 dígitos.")
+        return telefono
 
     def validate(self, attrs):
         sucursal = attrs["sucursal"]
@@ -123,7 +133,14 @@ class ScopedQuoteView(generics.GenericAPIView):
 
 
 class QuoteList(ScopedQuoteView, generics.ListAPIView):
-    pass
+    def get_queryset(self):
+        filters = QuoteListFilters(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        return super().get_queryset().filter(**filters.validated_data)
+
+
+class QuoteListFilters(serializers.Serializer):
+    sucursal = serializers.IntegerField(min_value=1, required=False)
 
 
 class QuoteDetail(ScopedQuoteView, generics.RetrieveUpdateAPIView):
