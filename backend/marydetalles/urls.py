@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from crm.api import LeadDetailView, LeadsView, health
 from crm.documentation import openapi_schema, swagger_ui
@@ -13,4 +13,5 @@ urlpatterns = [
     path("api/auth/token/", LoginView.as_view()),
     path("api/leads/", LeadsView.as_view()),
     path("api/leads/<int:pk>/", LeadDetailView.as_view()),
+    path("api/comercio/", include("commerce.urls")),
 ]

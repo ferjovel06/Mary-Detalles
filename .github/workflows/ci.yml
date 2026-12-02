@@ -10,7 +10,7 @@ jobs:
           python-version: '3.13'
       - run: pip install -r backend/requirements.txt
       - run: python backend/manage.py makemigrations --check --dry-run
-      - run: python backend/manage.py test crm
+      - run: python backend/manage.py test crm commerce
   frontend:
     runs-on: ubuntu-latest
     defaults:
