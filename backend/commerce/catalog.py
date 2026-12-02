@@ -128,7 +128,10 @@ class PublicProductMixin:
     authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = PublicProductSerializer
-    queryset = Producto.objects.filter(activo=True, sucursal__activa=True).select_related("sucursal")
+    queryset = Producto.objects.select_related("sucursal")
+
+    def get_queryset(self):
+        return super().get_queryset().filter(activo=True, sucursal__activa=True)
 
 
 class PublicProductListView(ProductFiltersMixin, PublicProductMixin, generics.ListAPIView):
