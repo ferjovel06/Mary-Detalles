@@ -13,6 +13,8 @@ Cuando se asigna un perfil de sucursal a un vendedor, ese perfil solo puede acce
 
 Las direcciones, teléfonos, horarios, fotografías y precios se ingresan con los datos del negocio. Para probar el flujo sin depender de ellos, las pruebas automatizadas crean sus propios registros ficticios.
 
+Si cargás una URL HTTPS de inserción de Google Maps o de OpenStreetMap, se muestra el mapa en la ficha de la sucursal. Los enlaces habituales se abren aparte. La dirección y los datos de contacto se muestran en ambos casos.
+
 ## Contrato
 
 Las rutas de la tabla tienen el prefijo `/api/comercio/`. La autenticación se realiza con `POST /api/auth/token/`. En gestión se envía `Authorization: Bearer <access>`.
@@ -42,3 +44,13 @@ Los archivos de fotos se guardan en `backend/media` por defecto. Con Compose se 
 ## Verificación
 
 Ejecutá `python backend/manage.py makemigrations --check --dry-run` y `python backend/manage.py test crm commerce`. Desde `frontend`, ejecutá `npm run lint` y `npm run build`.
+
+| Historias de Semana 3 | Evidencia revisada |
+|---|---|
+| HU-01 a HU-04, HU-06, HU-07 y HU-10 | Catálogo de productos activos y sedes visibles, búsqueda por nombre o descripción, filtros, ficha, fotos, enlaces de sucursal y estado sin destacados. |
+| HU-05, HU-09, HU-17 y HU-18 | Alta pública validada, consulta filtrada por sucursal, cambio de estado y notas con autor y fecha. |
+| HU-08, HU-15 y HU-16 | Gestión interna, baja lógica, validación de archivo y propuesta de precio con conservación del valor publicado. |
+| HU-11, HU-12, HU-14, HU-19 y HU-20 | JWT, permisos y asignación por sede, gestión administrativa y revocación de acceso para cuentas desactivadas. |
+| HU-13 y HU-21 | Historial de cambios, aprobación y rechazo con registro de autor y control de propuestas desactualizadas. |
+
+La auditoría compara la implementación con la ERS v2, el backlog y los criterios de Semana 3. El recorrido visual completo en navegador, PostgreSQL con el motor de Docker, y los objetivos de rendimiento, compatibilidad y disponibilidad de la ERS requieren verificación adicional en un entorno activo. Figma devolvió los mockups de escritorio, pero restringió la descarga de los recursos gráficos originales.

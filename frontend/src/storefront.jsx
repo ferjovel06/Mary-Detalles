@@ -293,11 +293,20 @@ function BranchInfo({ branch, compact = false }) {
   </div>
 }
 
+function embeddedMap(value) {
+  if (!URL.canParse(value)) return ''
+  const url = new URL(value)
+  const google = url.hostname === 'www.google.com' && url.pathname === '/maps/embed'
+  const openStreetMap = url.hostname === 'www.openstreetmap.org' && url.pathname === '/export/embed.html'
+  return url.protocol === 'https:' && !url.port && (google || openStreetMap) ? url.href : ''
+}
+
 function Branches({ resource, slug, contact }) {
   const branches = rows(resource.data)
   const branch = branches.find(item => item.slug === slug)
   if (slug && branch) {
     const map = /^https?:\/\//i.test(branch.mapa_url) ? branch.mapa_url : ''
+    const embed = embeddedMap(map)
     return <>
       <Hero title={'Nuestra sucursal en ' + branch.nombre}
         subtitle="Consulta la información de la sucursal antes de visitarnos." />
@@ -307,6 +316,8 @@ function Branches({ resource, slug, contact }) {
       </section>
       <section className="md-section md-map md-card" aria-label="Ubicación en mapa"><div>
         <h2>{map ? 'Ubicación en mapa' : 'Mapa pendiente de confirmar'}</h2>
+        {embed && <iframe title={'Mapa de la sucursal ' + branch.nombre} src={embed}
+          loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups" />}
         {map ? <a className="md-button md-outline" href={map} target="_blank" rel="noreferrer">Abrir mapa ↗</a>
           : <p>La ubicación oficial de esta sucursal estará disponible aquí.</p>}
       </div></section>
