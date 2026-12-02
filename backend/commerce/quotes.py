@@ -1,5 +1,3 @@
-import re
-
 from django.conf import settings
 from django.db import models
 from rest_framework import generics, serializers, status
@@ -8,6 +6,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .access import IsCommerceStaff, scope_by_branch
+from .customers import CustomerJWTAuthentication, validate_phone
 
 
 class SolicitudCotizacion(models.Model):
@@ -23,6 +22,9 @@ class SolicitudCotizacion(models.Model):
     )
     producto = models.ForeignKey(
         "commerce.Producto", on_delete=models.PROTECT, related_name="cotizaciones",
+    )
+    cliente = models.ForeignKey(
+        "commerce.PerfilCliente", null=True, blank=True, on_delete=models.SET_NULL, related_name="cotizaciones",
     )
     detalles = models.TextField(blank=True, max_length=2000)
     estado = models.CharField(
@@ -61,10 +63,7 @@ class PublicQuoteSerializer(serializers.ModelSerializer):
         fields = ("nombre", "telefono", "sucursal", "producto", "detalles")
 
     def validate_telefono(self, telefono):
-        digits = re.sub(r"[^0-9]", "", telefono)
-        if not re.fullmatch(r"\+?[0-9][0-9 ()-]*", telefono) or not 8 <= len(digits) <= 15:
-            raise serializers.ValidationError("Ingresá un teléfono válido con 8 a 15 dígitos.")
-        return telefono
+        return validate_phone(telefono)
 
     def validate(self, attrs):
         sucursal = attrs["sucursal"]
@@ -109,18 +108,28 @@ class QuoteObservationSerializer(serializers.ModelSerializer):
 
 
 class PublicQuoteCreate(generics.CreateAPIView):
-    authentication_classes = ()
+    authentication_classes = (CustomerJWTAuthentication,)
     permission_classes = (AllowAny,)
     serializer_class = PublicQuoteSerializer
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        solicitud = serializer.save()
+        cliente = request.user.perfil_cliente if request.user.is_authenticated else None
+        solicitud = serializer.save(cliente=cliente)
         return Response(
             {"id": solicitud.pk, "estado": solicitud.estado},
             status=status.HTTP_201_CREATED,
         )
+
+
+class CustomerQuoteSerializer(serializers.ModelSerializer):
+    sucursal = serializers.CharField(source="sucursal.nombre", read_only=True)
+    producto = serializers.CharField(source="producto.nombre", read_only=True)
+
+    class Meta:
+        model = SolicitudCotizacion
+        fields = ("id", "sucursal", "producto", "detalles", "estado", "creada_en")
 
 
 class ScopedQuoteView(generics.GenericAPIView):

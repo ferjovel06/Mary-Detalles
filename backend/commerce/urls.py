@@ -10,6 +10,7 @@ from .catalog import (
     StaffProductPhotoView,
 )
 from .categories import AdminCategoryDetail, AdminCategoryList, PublicCategoryList
+from .customers import CustomerLoginView, CustomerProfileView, CustomerQuoteList, CustomerSignupView
 from .images import catalog_photo
 from .prices import HistorialCatalogoView, ResolverSolicitudPrecioView, SolicitudesPrecioView
 from .quotes import PublicQuoteCreate, QuoteDetail, QuoteList, QuoteObservationListCreate
@@ -21,6 +22,10 @@ urlpatterns = [
     path("productos/<int:pk>/", PublicProductDetailView.as_view(), name="producto-publico"),
     path("fotos/<str:filename>/", catalog_photo, name="foto-catalogo"),
     path("cotizaciones/", PublicQuoteCreate.as_view(), name="crear-cotizacion"),
+    path("clientes/registro/", CustomerSignupView.as_view(), name="cliente-registro"),
+    path("clientes/sesion/", CustomerLoginView.as_view(), name="cliente-sesion"),
+    path("clientes/perfil/", CustomerProfileView.as_view(), name="cliente-perfil"),
+    path("clientes/cotizaciones/", CustomerQuoteList.as_view(), name="cliente-cotizaciones"),
     path("gestion/productos/", StaffProductListView.as_view(), name="gestion-productos"),
     path("gestion/categorias/", AdminCategoryList.as_view(), name="gestion-categorias"),
     path("gestion/categorias/<int:pk>/", AdminCategoryDetail.as_view(), name="gestion-categoria"),

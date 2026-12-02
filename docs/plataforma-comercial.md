@@ -2,7 +2,7 @@
 
 El sitio público permite explorar los productos de Chinandega y Masaya y enviar una solicitud de cotización. El área de gestión usa las cuentas y el JWT de Django. Las cotizaciones conservan los datos de la ERS en una tabla propia y el CRM mantiene su contrato de leads.
 
-Cuando se asigna un perfil de sucursal a un vendedor, ese perfil solo puede acceder en el CRM a leads asignados a su cuenta. La bandeja de cotizaciones aplica un alcance distinto, por la sucursal asignada. Los administradores gestionan ambas áreas.
+El vendedor accede en el CRM a sus leads asignados y las altas que realiza se asignan a su cuenta. La bandeja de cotizaciones se restringe por la sucursal asignada. Los administradores gestionan ambas áreas.
 
 ## Arranque local
 
@@ -10,6 +10,11 @@ Cuando se asigna un perfil de sucursal a un vendedor, ese perfil solo puede acce
 2. En PowerShell, ejecutá `$env:DJANGO_DEBUG = "1"` y luego `python backend/manage.py runserver`. En Django Admin, cargá las sedes y sus datos oficiales. Usá los slugs `chinandega` y `masaya` y guardá el teléfono con código internacional para WhatsApp. La URL del mapa es opcional.
 3. Desde `frontend`, ejecutá `npm ci` y `npm run dev`. El proxy de Vite reenvía las solicitudes de la API a Django.
 4. El inicio público permite navegar el catálogo. Desde `/#/gestion` podés iniciar sesión, crear cuentas de vendedor para las sedes cargadas y registrar productos.
+5. En **Gestión → Categorías**, creá una categoría activa antes de registrar productos en una instalación nueva. La migración genera las categorías de los productos existentes. Desactivar una categoría oculta sus productos en el catálogo hasta reactivarla o reasignarlos.
+
+El CRM usa la API real por defecto. Entrá por `/#/leads` para gestionar leads e interacciones, por `/#/kanban` para avanzar los estados y por `/#/metricas` con una cuenta de administrador. Para ejecutar la demostración con datos ficticios, usá `npm run dev:demo`.
+
+El cliente se registra en `/#/tienda/registro` e ingresa por `/#/tienda/ingresar`. Desde **Mi cuenta** puede editar su nombre y teléfono y consultar el estado de las cotizaciones que haya enviado con sesión iniciada. Las solicitudes anónimas siguen disponibles y se mantienen sin cuenta asociada.
 
 Las direcciones, teléfonos, horarios, fotografías y precios se ingresan con los datos del negocio. Para probar el flujo sin depender de ellos, las pruebas automatizadas crean sus propios registros ficticios.
 
@@ -22,10 +27,12 @@ Las rutas de la tabla tienen el prefijo `/api/comercio/`. La autenticación se r
 | Método | Ruta | Resultado y permisos |
 |---|---|---|
 | GET | `sucursales/` | Sucursales activas con dirección, horario, teléfono y enlace de mapa. |
+| GET | `categorias/` | Categorías activas para la tienda y el formulario de productos. |
 | GET | `productos/`, `productos/{id}/` | Catálogo público de productos activos. El listado admite `q`, `categoria`, `ocasion`, `sucursal` y `destacado`. |
 | POST | `cotizaciones/` | Requiere `nombre`, `telefono`, `sucursal`, `producto` y `detalles`. Devuelve `201` con el identificador y estado inicial. |
 | GET, POST | `gestion/productos/` | Consulta y alta de productos. El vendedor trabaja con la sede que tiene asignada. |
 | GET, PATCH | `gestion/productos/{id}/` | Consulta, edición y baja lógica. El vendedor propone el cambio de precio para aprobación. |
+| GET, POST, PATCH, DELETE | `gestion/categorias/` y `gestion/categorias/{id}/` | Administración de categorías. Las que ya tienen productos se pueden desactivar. |
 | POST | `gestion/productos/{id}/fotos/` | Adjunta un archivo PNG, JPEG o WebP mediante el campo multipart `foto`, con un máximo de 5 MiB. |
 | GET | `fotos/{nombre}/` | Devuelve una imagen del catálogo bajo su nombre generado por el servidor. |
 | GET | `gestion/cotizaciones/?sucursal={id}` | Solicitudes disponibles para el rol y la sede del usuario. El filtro por sede es opcional. |
@@ -36,6 +43,9 @@ Las rutas de la tabla tienen el prefijo `/api/comercio/`. La autenticación se r
 | GET | `gestion/precios/` | Propuestas de precio para revisión administrativa. |
 | POST | `gestion/precios/{id}/resolver/` | Aprueba o rechaza. Una aprobación actualiza el precio publicado. |
 | GET | `gestion/historial/` | Historial administrativo de cambios del catálogo. |
+| POST | `clientes/registro/`, `clientes/sesion/` | Alta e inicio de sesión. El token de cliente se limita a las funciones públicas autenticadas. |
+| GET, PATCH | `clientes/perfil/` | Consulta y edición del perfil del cliente autenticado. |
+| GET | `clientes/cotizaciones/` | Cotizaciones pertenecientes al cliente autenticado. |
 
 El servidor usa `400` para entradas inválidas, `401` para JWT ausente o inválido, `403` para roles sin permiso y `404` para registros inexistentes o fuera de la sucursal del vendedor.
 

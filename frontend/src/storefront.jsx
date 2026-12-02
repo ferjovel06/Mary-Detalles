@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { browse, photoSource, rows, useResource } from './commerce-api'
+import { useEffect, useState } from 'react'
+import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
+import CustomerPortal from './customer-portal'
 
 const root = '#/tienda'
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
@@ -12,7 +13,7 @@ const link = (path = '', filter = {}) => root + path + (terms(filter) ? '?' + te
 const money = new Intl.NumberFormat('es-NI', { maximumFractionDigits: 2 })
 const choices = (fixed, items, field) => [...new Map([...fixed, ...items.map(item => item[field]).filter(Boolean)].map(value => [value.toLowerCase(), value])).values()]
 
-function Header({ page }) {
+function Header({ page, customer }) {
   const [expanded, setExpanded] = useState(false)
   return <header className="md-header md-container">
     <a className="md-logo" href={root} aria-label="Mary Detalles, inicio"><span>Mary</span>Detalles</a>
@@ -20,6 +21,9 @@ function Header({ page }) {
     <nav className={expanded ? 'md-nav md-nav-open' : 'md-nav'} aria-label="Navegación de la tienda">
       {nav.map(([path, title]) => <a key={path} href={link(path)} aria-current={page === path ? 'page' : undefined}
         onClick={() => setExpanded(false)}>{title}</a>)}
+      <a href={link(customer ? '/cuenta' : '/ingresar')} onClick={() => setExpanded(false)}>
+        {customer ? 'Mi cuenta' : 'Ingresar'}
+      </a>
     </nav>
     <a className="md-button" href={link('/cotizar')} onClick={() => setExpanded(false)}>Cotizar</a>
   </header>
@@ -342,7 +346,7 @@ function Branches({ resource, slug, contact }) {
   </>
 }
 
-function QuoteForm({ products, branches, filters }) {
+function QuoteForm({ products, branches, filters, customer }) {
   const initialProduct = products.find(product => String(product.id) === filters.producto)
   const initialBranch = branches.find(branch => branch.slug === filters.sucursal)
   const [branchId, setBranchId] = useState(String(initialProduct?.sucursal?.id ?? initialBranch?.id ?? ''))
@@ -376,7 +380,7 @@ function QuoteForm({ products, branches, filters }) {
     setError('')
     setBusy(true)
     try {
-      setResult(await browse('cotizaciones/', { method: 'POST', data: {
+      setResult(await browse('cotizaciones/', { method: 'POST', customer: Boolean(customer), data: {
         nombre: fields.nombre.trim(), telefono: phone,
         sucursal: Number(branchId), producto: Number(productId), detalles,
       } }))
@@ -390,14 +394,15 @@ function QuoteForm({ products, branches, filters }) {
   if (result) return <section className="md-card md-confirmation" role="status">
     <h2>Solicitud recibida</h2>
     <p>Tu número de solicitud es <strong>#{result.id}</strong>. El equipo de Mary Detalles se comunicará contigo para darle seguimiento.</p>
+    {customer && <p><a href={link('/cuenta')}>Ver mis cotizaciones</a></p>}
     <a className="md-button" href={link('/catalogo')}>Volver al catálogo</a>
   </section>
   return <form className="md-card md-form md-quote-form" onSubmit={submit}>
     <h2>Completa tu solicitud</h2>
     <div className="md-form-grid">
-      <label>Nombre completo<input name="nombre" autoComplete="name" placeholder="Escribe tu nombre" required maxLength={120} /></label>
-      <label>Teléfono / WhatsApp<input name="telefono" type="tel" autoComplete="tel" placeholder="Número de contacto" required maxLength={25} /></label>
-      <label className="md-wide">Correo electrónico (opcional)<input name="correo" type="email" autoComplete="email" placeholder="Tu correo electrónico" maxLength={254} /></label>
+      <label>Nombre completo<input name="nombre" autoComplete="name" placeholder="Escribe tu nombre" required maxLength={120} defaultValue={customer?.nombre} /></label>
+      <label>Teléfono / WhatsApp<input name="telefono" type="tel" autoComplete="tel" placeholder="Número de contacto" required maxLength={25} defaultValue={customer?.telefono} /></label>
+      <label className="md-wide">Correo electrónico (opcional)<input name="correo" type="email" autoComplete="email" placeholder="Tu correo electrónico" maxLength={254} defaultValue={customer?.correo} /></label>
       <label>Sucursal de preferencia<select name="sucursal" value={branchId} required onChange={event => {
         setBranchId(event.target.value)
         setProductId('')
@@ -418,7 +423,7 @@ function QuoteForm({ products, branches, filters }) {
   </form>
 }
 
-function Quote({ resource, search }) {
+function Quote({ resource, search, customer }) {
   const filters = Object.fromEntries(new URLSearchParams(search))
   const products = useResource('productos/')
   const branches = rows(resource.data)
@@ -434,7 +439,7 @@ function Quote({ resource, search }) {
       </aside>
       <Feedback resource={resource} empty={!branches.length && 'Aún no hay sucursales disponibles para cotizar.'}>
         <Feedback resource={products} empty={!items.length && 'Aún no hay productos disponibles para cotizar.'}>
-          <QuoteForm products={items} branches={branches} filters={filters} />
+          <QuoteForm products={items} branches={branches} filters={filters} customer={customer} />
         </Feedback>
       </Feedback>
     </div>
@@ -443,6 +448,17 @@ function Quote({ resource, search }) {
 
 export default function Storefront({ path, search }) {
   const branches = useResource('sucursales/')
+  const [customer, setCustomer] = useState(getCustomerSession)
+  useEffect(() => {
+    const expired = () => setCustomer(null)
+    window.addEventListener('customer-session-ended', expired)
+    return () => window.removeEventListener('customer-session-ended', expired)
+  }, [])
+
+  function updateCustomer(value) {
+    customerSession(value)
+    setCustomer(value)
+  }
   const page = path.replace(/^\/tienda(?=\/|$)/, '').replace(/\/$/, '')
   const product = page.match(/^\/producto\/(\d+)$/)
   const branch = page.match(/^\/sucursales\/([\w-]+)$/)
@@ -453,12 +469,15 @@ export default function Storefront({ path, search }) {
   else if (page === '/categorias') content = <Categories />
   else if (page === '/promociones') content = <Promotions />
   else if (page === '/sucursales' || page === '/contacto') content = <Branches resource={branches} contact={page === '/contacto'} />
-  else if (page === '/cotizar') content = <Quote key={search} resource={branches} search={search} />
+  else if (page === '/cotizar') content = <Quote key={search} resource={branches} search={search} customer={customer?.cliente} />
+  else if (['/cuenta', '/ingresar', '/registro'].includes(page)) {
+    content = <CustomerPortal page={page} session={customer} update={updateCustomer} />
+  }
   else if (!page) content = <Home />
   else content = <section className="md-section"><h1>Página no disponible</h1><a href={root}>Volver al inicio</a></section>
 
   return <div className="md">
-    <Header page={product ? '/catalogo' : branch ? '/sucursales' : page} />
+    <Header page={product ? '/catalogo' : branch ? '/sucursales' : page} customer={customer} />
     <main className="md-container md-main">{content}</main>
     <Footer branches={rows(branches.data)} />
   </div>

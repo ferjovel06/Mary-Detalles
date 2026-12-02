@@ -162,6 +162,7 @@ body { margin: 0; }
 .md-branch-detail > .md-photo { border-radius: .75rem; max-height: 270px; }
 .md-map { background: #faf4f9; }
 .md-map iframe { display: block; width: 100%; min-height: 19rem; margin-bottom: 1rem; border: 0; border-radius: .75rem; }
+.md-customer-auth { width: min(100%, 34rem); margin-inline: auto; }
 .md-quote { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr); }
 .md-quote aside .md-photo { border-radius: .75rem; max-height: 295px; margin-bottom: 1rem; }
 .md-quote .md-small { margin: .85rem 0 0; }

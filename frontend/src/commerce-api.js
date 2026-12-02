@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { getStaffSession, staffSession } from './api'
 
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const customerKey = 'mary-detalles-cliente'
+export function getCustomerSession() {
+  return JSON.parse(sessionStorage.getItem(customerKey) || 'null')
+}
+export function customerSession(value) {
+  if (value) sessionStorage.setItem(customerKey, JSON.stringify(value))
+  else sessionStorage.removeItem(customerKey)
+}
 
 function errorText(value) {
   if (!value) return ''
@@ -9,8 +17,8 @@ function errorText(value) {
   return Object.values(value).map(errorText).filter(Boolean).join(' ')
 }
 
-async function request(path, { method = 'GET', data, staff = false, signal } = {}) {
-  const token = staff ? getStaffSession()?.access : null
+async function request(path, { method = 'GET', data, staff = false, customer = false, signal } = {}) {
+  const token = staff ? getStaffSession()?.access : customer ? getCustomerSession()?.access : null
   const multipart = data instanceof FormData
   const response = await fetch(base + '/api' + path, {
     method,
@@ -29,6 +37,10 @@ async function request(path, { method = 'GET', data, staff = false, signal } = {
       staffSession(null)
       window.dispatchEvent(new Event('commerce-session-ended'))
     }
+    if (customer && response.status === 401 && token && token === getCustomerSession()?.access) {
+      customerSession(null)
+      window.dispatchEvent(new Event('customer-session-ended'))
+    }
     throw new Error(errorText(result?.detail ?? result) || 'No pudimos procesar la solicitud. HTTP ' + response.status)
   }
   if (result === null) throw new Error('El servidor devolvió una respuesta inesperada.')
@@ -37,6 +49,7 @@ async function request(path, { method = 'GET', data, staff = false, signal } = {
 
 export const browse = (path, options) => request('/comercio/' + path, options)
 export const manage = (path, options) => browse('gestion/' + path, { ...options, staff: true })
+export const customerApi = (path, options) => browse('clientes/' + path, { ...options, customer: true })
 export const login = (username, password) => request('/auth/token/', { method: 'POST', data: { username, password } })
 export const rows = (data) => Array.isArray(data) ? data : data?.results ?? []
 export const photoSource = (url) => url?.startsWith('/api/') ? base + url : url
