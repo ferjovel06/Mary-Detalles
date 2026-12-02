@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getStaffSession, staffSession } from './api'
+import StaffCategories from './staff-categories'
 import { browse, login, manage, photoSource, rows, useResource } from './commerce-api'
 
 const base = '#/gestion'
@@ -101,7 +102,7 @@ function BranchSelect({ branches, current, required, value, onChange }) {
   </select></label>
 }
 
-function ProductForm({ product, branches, admin }) {
+function ProductForm({ product, branches, categories, admin }) {
   const [saved, setSaved] = useState(product)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -112,10 +113,11 @@ function ProductForm({ product, branches, admin }) {
     const changedPhotos = fields.fotos.split('\n').map(text => text.trim()).filter(Boolean)
     const previousPhotos = saved?.fotos ?? []
     const data = {
-      nombre: fields.nombre.trim(), descripcion: fields.descripcion.trim(), categoria: fields.categoria.trim(),
+      nombre: fields.nombre.trim(), descripcion: fields.descripcion.trim(),
       ocasion: fields.ocasion.trim(), personalizacion: fields.personalizacion.trim(),
       destacado: fields.destacado === 'on', activo: fields.activo === 'on',
     }
+    if (!saved || fields.categoria !== saved.categoria) data.categoria = fields.categoria
     if (changedPhotos.join('\n') !== previousPhotos.join('\n')) data.fotos = changedPhotos
     const existingPrice = saved?.precio_orientativo ?? null
     const proposedPrice = fields.precio_orientativo || null
@@ -146,7 +148,13 @@ function ProductForm({ product, branches, admin }) {
     <div className="md-form-grid">
       <label>Nombre<input name="nombre" required maxLength={180} defaultValue={saved?.nombre} /></label>
       {admin && <BranchSelect branches={branches} current={saved?.sucursal?.id} required />}
-      <label>Categoría<input name="categoria" required maxLength={100} defaultValue={saved?.categoria} /></label>
+      <label>Categoría<select name="categoria" required defaultValue={saved?.categoria || ''}>
+        <option value="">Seleccioná una categoría</option>
+        {saved && !categories.some(item => item.nombre === saved.categoria)
+          && <option value={saved.categoria}>{saved.categoria} · Inactiva</option>}
+        {categories.map(item => <option key={item.id} value={item.nombre}>{item.nombre}</option>)}
+      </select></label>
+      {admin && !categories.length && <p><a href="#/gestion/categorias">Crear una categoría activa</a></p>}
       <label>Ocasión<input name="ocasion" required maxLength={100} defaultValue={saved?.ocasion} /></label>
       <label className="md-wide">Descripción<textarea name="descripcion" required defaultValue={saved?.descripcion} /></label>
       <label className="md-wide">Personalización<textarea name="personalizacion" defaultValue={saved?.personalizacion} /></label>
@@ -210,11 +218,12 @@ function ProductPhotos({ product, onUpload }) {
 function ProductEditor({ id, admin }) {
   const product = useResource(id ? 'productos/' + id + '/' : null, manage)
   const branches = useResource(admin ? 'sucursales/' : null)
+  const categories = useResource('categorias/')
   return <>
     <Heading title={id ? 'Editar producto' : 'Nuevo producto'} back="/productos" />
-    <Results resource={product}><Results resource={branches}>
-      <ProductForm admin={admin} branches={rows(branches.data)} product={product.data} />
-    </Results></Results>
+    <Results resource={product}><Results resource={branches}><Results resource={categories}>
+      <ProductForm admin={admin} branches={rows(branches.data)} categories={rows(categories.data)} product={product.data} />
+    </Results></Results></Results>
   </>
 }
 
@@ -489,7 +498,8 @@ function History() {
 }
 
 const sections = [
-  ['productos', 'Productos'], ['cotizaciones', 'Cotizaciones'], ['cuentas', 'Cuentas'], ['precios', 'Precios'], ['historial', 'Historial'],
+  ['productos', 'Productos'], ['cotizaciones', 'Cotizaciones'], ['categorias', 'Categorías'],
+  ['cuentas', 'Cuentas'], ['precios', 'Precios'], ['historial', 'Historial'],
 ]
 
 function StaffContent({ path, admin, user }) {
@@ -499,6 +509,7 @@ function StaffContent({ path, admin, user }) {
   if (section === 'productos' && !id) return <Inventory />
   if (section === 'cotizaciones' && validId) return <QuoteDetail id={id} />
   if (section === 'cotizaciones' && !id) return <Quotes admin={admin} />
+  if (admin && section === 'categorias' && (!id || validId)) return <StaffCategories key={id} id={id} />
   if (admin && section === 'cuentas' && (validId || id === 'nueva')) return <AccountEditor id={validId ? id : null} user={user} />
   if (admin && section === 'cuentas' && !id) return <Accounts />
   if (admin && section === 'precios' && !id) return <Prices />
@@ -530,7 +541,7 @@ export default function Staff({ path }) {
         </div>
       </div>
       <nav className="md-nav" aria-label="Gestión comercial">
-        {sections.slice(0, admin ? 5 : 2).map(([section, label]) => <a key={section}
+        {(admin ? sections : sections.slice(0, 2)).map(([section, label]) => <a key={section}
           href={base + '/' + section} aria-current={path.startsWith('/gestion/' + section) || (path === '/gestion' && section === 'productos') ? 'page' : undefined}>{label}</a>)}
         <a href="#/leads">CRM</a><a href="#/tienda">Tienda</a>
       </nav>

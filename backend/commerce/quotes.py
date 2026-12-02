@@ -71,7 +71,7 @@ class PublicQuoteSerializer(serializers.ModelSerializer):
         producto = attrs["producto"]
         if not sucursal.activa:
             raise serializers.ValidationError({"sucursal": "La sucursal no está activa."})
-        if not producto.activo or producto.sucursal_id != sucursal.pk:
+        if not producto.activo or not producto.categoria.activa or producto.sucursal_id != sucursal.pk:
             raise serializers.ValidationError({
                 "producto": "El producto no está disponible en la sucursal seleccionada.",
             })

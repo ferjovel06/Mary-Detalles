@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 
 from .branches import Sucursal
 from .catalog import Producto
+from .categories import Categoria
 from .prices import CambioCatalogo, SolicitudPrecio, propose_price
 
 
@@ -25,7 +26,7 @@ class PriceApprovalTests(APITestCase):
         )
         self.product = Producto.objects.create(
             sucursal=branch, nombre="Caja de regalo", descripcion="Con moño",
-            categoria="Cajas", ocasion="Cumpleaños", precio_orientativo=Decimal("120.00"),
+            categoria=Categoria.objects.create(nombre="Cajas"), ocasion="Cumpleaños", precio_orientativo=Decimal("120.00"),
         )
 
     def resolve(self, proposal, decision):

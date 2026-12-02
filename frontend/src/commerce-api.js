@@ -22,6 +22,7 @@ async function request(path, { method = 'GET', data, staff = false, signal } = {
     },
     ...(data !== undefined && { body: multipart ? data : JSON.stringify(data) }),
   })
+  if (response.status === 204) return null
   const result = await response.json().catch(() => null)
   if (!response.ok) {
     if (staff && response.status === 401 && token && token === getStaffSession()?.access) {

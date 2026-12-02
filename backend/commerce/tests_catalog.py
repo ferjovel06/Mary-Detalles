@@ -11,6 +11,7 @@ from rest_framework.test import APITestCase
 
 from .branches import PerfilSucursal, Sucursal
 from .catalog import Producto
+from .categories import Categoria
 from .prices import CambioCatalogo, SolicitudPrecio
 
 
@@ -54,13 +55,16 @@ class CatalogTests(APITestCase):
             "personalizacion": "Nombre y color",
             "destacado": True,
         }
-        self.product = Producto.objects.create(sucursal=self.branch, **self.data)
+        tazas = Categoria.objects.create(nombre="Tazas")
+        cajas = Categoria.objects.create(nombre="Cajas")
+        model_fields = {**self.data, "categoria": tazas}
+        self.product = Producto.objects.create(sucursal=self.branch, **model_fields)
         self.other_product = Producto.objects.create(
             sucursal=self.other_branch,
-            **{**self.data, "nombre": "Caja de cumpleaños", "categoria": "Cajas", "destacado": False},
+            **{**self.data, "nombre": "Caja de cumpleaños", "categoria": cajas, "destacado": False},
         )
-        self.inactive_product = Producto.objects.create(sucursal=self.branch, activo=False, **self.data)
-        self.closed_branch_product = Producto.objects.create(sucursal=self.closed_branch, **self.data)
+        self.inactive_product = Producto.objects.create(sucursal=self.branch, activo=False, **model_fields)
+        self.closed_branch_product = Producto.objects.create(sucursal=self.closed_branch, **model_fields)
 
     @staticmethod
     def create_branch(slug, activa=True):

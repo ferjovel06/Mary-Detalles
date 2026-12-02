@@ -6,11 +6,13 @@ from crm.models import Lead
 
 from .branches import PerfilSucursal, Sucursal
 from .catalog import Producto
+from .categories import Categoria
 
 
 class CommerceFlowsTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
+        Categoria.objects.create(nombre="Regalos")
         cls.sucursal = Sucursal.objects.create(
             slug="chinandega", nombre="Chinandega", direccion="Dirección de prueba",
             horario="8:00 a 17:00", telefono="+505 8000 0001",
@@ -148,3 +150,24 @@ class CommerceFlowsTests(APITestCase):
         )
         self.assertEqual(reassigned.status_code, 400)
         self.assertEqual(self.login(self.admin.username).get(f"/api/leads/{other.pk}/").status_code, 200)
+
+    def test_solo_admin_gestiona_categorias_y_se_conservan_los_productos(self):
+        seller = self.login(self.vendedor.username)
+        admin = self.login(self.admin.username)
+        route = "/api/comercio/gestion/categorias/"
+        self.assertEqual(seller.post(route, {"nombre": "Nueva"}, format="json").status_code, 403)
+        created = admin.post(route, {"nombre": "Nueva"}, format="json")
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(admin.post(route, {"nombre": "nueva"}, format="json").status_code, 400)
+        category = route + f"{created.data['id']}/"
+        product = self.crear_producto(seller, categoria="Nueva")
+        self.assertEqual(admin.patch(category, {"nombre": "Renombrada"}, format="json").status_code, 200)
+        public = f"/api/comercio/productos/{product}/"
+        self.assertEqual(self.client.get(public).data["categoria"], "Renombrada")
+        self.assertEqual(admin.delete(category).status_code, 400)
+        self.assertEqual(admin.patch(category, {"activa": False}, format="json").status_code, 200)
+        self.assertEqual(self.client.get(public).status_code, 404)
+        self.assertTrue(Producto.objects.filter(pk=product).exists())
+        self.assertEqual(self.client.get("/api/comercio/categorias/").data[0]["nombre"], "Regalos")
+        empty = admin.post(route, {"nombre": "Sin productos"}, format="json")
+        self.assertEqual(admin.delete(route + f"{empty.data['id']}/").status_code, 204)

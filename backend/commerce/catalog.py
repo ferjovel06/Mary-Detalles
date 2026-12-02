@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from .access import IsCommerceStaff, get_seller_branch, is_commerce_admin, scope_by_branch
 from .branches import Sucursal, SucursalPublicaSerializer
+from .categories import Categoria
 from .images import PHOTO_URL_PREFIX, is_catalog_photo_url, store_catalog_photo, validate_uploaded_photo
 
 
@@ -32,7 +33,7 @@ class Producto(models.Model):
     sucursal = models.ForeignKey("commerce.Sucursal", on_delete=models.PROTECT, related_name="productos")
     nombre = models.CharField(max_length=180)
     descripcion = models.TextField()
-    categoria = models.CharField(max_length=100)
+    categoria = models.ForeignKey("commerce.Categoria", on_delete=models.PROTECT, related_name="productos")
     ocasion = models.CharField(max_length=100)
     fotos = models.JSONField(default=list, blank=True, validators=[validate_photo_urls])
     precio_orientativo = models.DecimalField(
@@ -59,6 +60,7 @@ class Producto(models.Model):
 
 class PublicProductSerializer(serializers.ModelSerializer):
     sucursal = SucursalPublicaSerializer(read_only=True)
+    categoria = serializers.CharField(source="categoria.nombre", read_only=True)
 
     class Meta:
         model = Producto
@@ -73,8 +75,18 @@ class ProductBranchField(serializers.IntegerField):
         return SucursalPublicaSerializer(value).data
 
 
+class ActiveCategoryField(serializers.SlugRelatedField):
+    def to_internal_value(self, data):
+        name = serializers.CharField(max_length=100).run_validation(data)
+        try:
+            return self.get_queryset().get(nombre__iexact=name)
+        except Categoria.DoesNotExist as exc:
+            raise serializers.ValidationError("Seleccioná una categoría activa.") from exc
+
+
 class StaffProductSerializer(PublicProductSerializer):
     sucursal = ProductBranchField(min_value=1, required=False)
+    categoria = ActiveCategoryField(slug_field="nombre", queryset=Categoria.objects.filter(activa=True))
     fotos = serializers.JSONField(required=False, validators=[validate_photo_urls])
 
     def validate(self, attrs):
@@ -117,9 +129,10 @@ class ProductFiltersMixin:
             queryset = queryset.filter(
                 Q(nombre__icontains=query) | Q(descripcion__icontains=query)
             )
-        for field in ("categoria", "ocasion"):
-            if params.get(field):
-                queryset = queryset.filter(**{f"{field}__iexact": params[field]})
+        if category := params.get("categoria"):
+            queryset = queryset.filter(categoria__nombre__iexact=category)
+        if occasion := params.get("ocasion"):
+            queryset = queryset.filter(ocasion__iexact=occasion)
         if branch := params.get("sucursal"):
             queryset = queryset.filter(sucursal__slug=branch)
         if "destacado" in params:
@@ -131,10 +144,10 @@ class PublicProductMixin:
     authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = PublicProductSerializer
-    queryset = Producto.objects.select_related("sucursal")
+    queryset = Producto.objects.select_related("sucursal", "categoria")
 
     def get_queryset(self):
-        return super().get_queryset().filter(activo=True, sucursal__activa=True)
+        return super().get_queryset().filter(activo=True, sucursal__activa=True, categoria__activa=True)
 
 
 class PublicProductListView(ProductFiltersMixin, PublicProductMixin, generics.ListAPIView):
@@ -148,7 +161,7 @@ class PublicProductDetailView(PublicProductMixin, generics.RetrieveAPIView):
 class StaffProductMixin:
     permission_classes = (IsCommerceStaff,)
     serializer_class = StaffProductSerializer
-    queryset = Producto.objects.select_related("sucursal")
+    queryset = Producto.objects.select_related("sucursal", "categoria")
 
     def get_queryset(self):
         return scope_by_branch(super().get_queryset(), self.request.user)

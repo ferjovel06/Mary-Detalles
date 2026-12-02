@@ -7,6 +7,7 @@ from crm.models import Lead
 
 from .branches import PerfilSucursal, Sucursal
 from .catalog import Producto
+from .categories import Categoria
 from .quotes import ObservacionSolicitud, SolicitudCotizacion
 
 
@@ -26,11 +27,11 @@ class QuoteAPITests(APITestCase):
         )
         cls.product = Producto.objects.create(
             sucursal=cls.branch, nombre="Taza personalizada", descripcion="Cerámica",
-            categoria="tazas", ocasion="cumpleanos",
+            categoria=Categoria.objects.create(nombre="tazas"), ocasion="cumpleanos",
         )
         cls.other_product = Producto.objects.create(
             sucursal=cls.other_branch, nombre="Caja sorpresa", descripcion="Regalo",
-            categoria="cajas", ocasion="cumpleanos",
+            categoria=Categoria.objects.create(nombre="cajas"), ocasion="cumpleanos",
         )
         cls.seller = get_user_model().objects.create_user(username="vendedor_centro")
         cls.seller.groups.add(Group.objects.get(name="Vendedor"))

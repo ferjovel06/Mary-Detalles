@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { browse, photoSource, rows, useResource } from './commerce-api'
 
 const root = '#/tienda'
-const categories = ['Regalos', 'Peluches', 'Papelería', 'Arreglos personalizados', 'Accesorios', 'Ocasiones especiales']
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
 const nav = [
   ['', 'Inicio'], ['/catalogo', 'Catálogo'], ['/categorias', 'Categorías'],
@@ -91,6 +90,7 @@ function Products({ items }) {
 
 function Home() {
   const featured = useResource('productos/?destacado=true')
+  const categories = useResource('categorias/')
   const products = rows(featured.data).slice(0, 4)
   return <>
     <Hero large photo={products.find(product => product.fotos?.length)?.fotos[0]} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
@@ -107,17 +107,18 @@ function Home() {
         <Products items={products} />
       </Feedback>
     </section>}
-    <section className="md-section md-categories-strip">
+    {rows(categories.data).length > 0 && <section className="md-section md-categories-strip">
       <h2>Un detalle para cada ocasión</h2>
-      <div className="md-category-grid">{categories.map(category => <a key={category} className="md-category-shortcut"
-        href={link('/catalogo', { categoria: category })}>{category} <span aria-hidden="true">→</span></a>)}</div>
-    </section>
+      <div className="md-category-grid">{rows(categories.data).map(category => <a key={category.id} className="md-category-shortcut"
+        href={link('/catalogo', { categoria: category.nombre })}>{category.nombre} <span aria-hidden="true">→</span></a>)}</div>
+    </section>}
   </>
 }
 
 function Catalog({ search, branches }) {
   const filters = Object.fromEntries(new URLSearchParams(search))
   const all = useResource('productos/')
+  const categories = useResource('categorias/')
   const active = { q: filters.q, categoria: filters.categoria, ocasion: filters.ocasion, sucursal: filters.sucursal }
   const matched = useResource(terms(active) ? 'productos/?' + terms(active) : null)
   const result = terms(active) ? matched : all
@@ -150,7 +151,7 @@ function Catalog({ search, branches }) {
         <h2>Filtrar por</h2>
         <div className="md-filter-content">
           <fieldset><legend>Categoría</legend>
-            {choices(categories, available, 'categoria').map(item => <label className="md-check" key={item}>
+            {rows(categories.data).map(category => category.nombre).map(item => <label className="md-check" key={item}>
               <input type="radio" name="categoria" value={item} defaultChecked={active.categoria === item} /> {item}
             </label>)}
           </fieldset>
@@ -193,16 +194,19 @@ function Catalog({ search, branches }) {
 
 function Categories() {
   const products = useResource('productos/')
+  const categories = useResource('categorias/')
   const items = rows(products.data)
   return <>
     <Hero title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
-    <section className="md-section"><h2>Nuestras categorías</h2><div className="md-category-grid">
-      {choices(categories, items, 'categoria').map(category => <article className="md-category-card md-card" key={category}>
-        <Photo key={items.find(item => item.categoria === category)?.fotos?.[0]}
-          url={items.find(item => item.categoria === category)?.fotos?.[0]} />
-        <div><h3>{category}</h3><a className="md-button md-outline" href={link('/catalogo', { categoria: category })}>Explorar →</a></div>
-      </article>)}
-    </div></section>
+    <section className="md-section"><h2>Nuestras categorías</h2>
+      <Feedback resource={categories} empty={!rows(categories.data).length && 'Todavía no hay categorías publicadas.'}>
+        <div className="md-category-grid">{rows(categories.data).map(category => <article className="md-category-card md-card" key={category.id}>
+          <Photo url={items.find(item => item.categoria === category.nombre)?.fotos?.[0]} />
+          <div><h3>{category.nombre}</h3>{category.descripcion && <p>{category.descripcion}</p>}
+            <a className="md-button md-outline" href={link('/catalogo', { categoria: category.nombre })}>Explorar →</a></div>
+        </article>)}</div>
+      </Feedback>
+    </section>
     <section className="md-section"><h2>Ocasiones especiales</h2><div className="md-occasion-grid">
       {choices(occasions, items, 'ocasion').map(occasion => <article className="md-occasion-card md-card" key={occasion}>
         <h3>{occasion}</h3><a className="md-button md-outline" href={link('/catalogo', { ocasion: occasion })}>Explorar →</a>
