@@ -1,15 +1,18 @@
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.core.validators import MinValueValidator, URLValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .access import IsCommerceStaff, get_seller_branch, is_commerce_admin, scope_by_branch
 from .branches import Sucursal, SucursalPublicaSerializer
+from .images import PHOTO_URL_PREFIX, is_catalog_photo_url, store_catalog_photo, validate_uploaded_photo
 
 
 validate_http_url = URLValidator(schemes=("http", "https"))
@@ -21,7 +24,8 @@ def validate_photo_urls(value):
     for url in value:
         if not isinstance(url, str):
             raise ValidationError("Cada foto debe ser un enlace HTTP o HTTPS.")
-        validate_http_url(url)
+        if not is_catalog_photo_url(url):
+            validate_http_url(url)
 
 
 class Producto(models.Model):
@@ -112,7 +116,6 @@ class ProductFiltersMixin:
         if query := params.get("q"):
             queryset = queryset.filter(
                 Q(nombre__icontains=query) | Q(descripcion__icontains=query)
-                | Q(categoria__icontains=query) | Q(ocasion__icontains=query)
             )
         for field in ("categoria", "ocasion"):
             if params.get(field):
@@ -192,3 +195,41 @@ class StaffProductDetailView(StaffProductMixin, generics.RetrieveAPIView):
                 "precio_nuevo": str(product.precio_orientativo) if product.precio_orientativo is not None else None,
             })
         return Response(serializer.data)
+
+
+class ProductPhotoSerializer(serializers.Serializer):
+    foto = serializers.FileField()
+
+
+class StaffProductPhotoView(StaffProductMixin, generics.GenericAPIView):
+    parser_classes = (MultiPartParser, FormParser)
+
+    def post(self, request, pk):
+        from .prices import record_catalog_change
+
+        queryset = self.get_queryset().select_related(None)
+        product = get_object_or_404(queryset, pk=pk)
+        self.check_object_permissions(request, product)
+        input_serializer = ProductPhotoSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        upload = input_serializer.validated_data["foto"]
+        try:
+            extension = validate_uploaded_photo(upload)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"foto": exc.detail}) from exc
+
+        saved_name = None
+        try:
+            with transaction.atomic():
+                product = get_object_or_404(queryset.select_for_update(), pk=pk)
+                self.check_object_permissions(request, product)
+                saved_name = store_catalog_photo(upload, extension)
+                photo_url = PHOTO_URL_PREFIX + saved_name.rsplit("/", 1)[1] + "/"
+                product.fotos = [*product.fotos, photo_url]
+                product.save(update_fields=("fotos", "actualizado_en"))
+                record_catalog_change(product, request.user, "editado", {"campos": ["fotos"]})
+        except Exception:
+            if saved_name is not None:
+                default_storage.delete(saved_name)
+            raise
+        return Response(self.get_serializer(product).data)

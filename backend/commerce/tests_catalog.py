@@ -1,7 +1,11 @@
 from decimal import Decimal
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from zlib import compress, crc32
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -12,6 +16,21 @@ from .prices import CambioCatalogo, SolicitudPrecio
 
 PUBLIC_PRODUCTS = "/api/comercio/productos/"
 STAFF_PRODUCTS = "/api/comercio/gestion/productos/"
+
+
+def image_chunk(kind, contents):
+    return (
+        len(contents).to_bytes(4, "big") + kind + contents
+        + crc32(kind + contents).to_bytes(4, "big")
+    )
+
+
+PNG = (
+    b"\x89PNG\r\n\x1a\n"
+    + image_chunk(b"IHDR", b"\x00\x00\x00\x01\x00\x00\x00\x01\x08\x00\x00\x00\x00")
+    + image_chunk(b"IDAT", compress(b"\x00\x80"))
+    + image_chunk(b"IEND", b"")
+)
 
 
 class CatalogTests(APITestCase):
@@ -76,6 +95,7 @@ class CatalogTests(APITestCase):
             ({"q": "caja", "sucursal": "norte", "destacado": "false"}, [self.other_product.pk]),
             ({"destacado": "true"}, [self.product.pk]),
             ({"sucursal": "sur"}, []),
+            ({"q": "Tazas"}, []),
         ):
             with self.subTest(params=params):
                 result = self.client.get(PUBLIC_PRODUCTS, params)
@@ -167,3 +187,61 @@ class CatalogTests(APITestCase):
         self.assertEqual(self.product.sucursal, self.other_branch)
         change = CambioCatalogo.objects.get(producto=self.product, usuario=self.admin, accion="precio_publicado")
         self.assertEqual(change.detalles, {"precio_anterior": "25.00", "precio_nuevo": "30.00"})
+
+    def test_attachments_store_a_safe_url_visible_in_product_and_audit(self):
+        with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
+            self.client.force_authenticate(self.seller)
+            url = f"{STAFF_PRODUCTS}{self.product.pk}/fotos/"
+            upload = SimpleUploadedFile("regalo.png", PNG, "image/png")
+            result = self.client.post(url, {"foto": upload}, format="multipart")
+            self.assertEqual(result.status_code, status.HTTP_200_OK)
+            photo_url = result.data["fotos"][-1]
+            self.assertRegex(photo_url, r"^/api/comercio/fotos/[a-f0-9]{32}\.png/$")
+            self.assertEqual(
+                self.client.patch(
+                    f"{STAFF_PRODUCTS}{self.product.pk}/", {"fotos": result.data["fotos"]},
+                    format="json",
+                ).status_code, status.HTTP_200_OK,
+            )
+            self.client.force_authenticate(None)
+            result = self.client.get(photo_url)
+            self.assertEqual(result.status_code, status.HTTP_200_OK)
+            self.assertEqual(result["Content-Type"], "image/png")
+            self.assertEqual(result["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(b"".join(result.streaming_content), PNG)
+            self.assertEqual(
+                self.client.get("/api/comercio/fotos/regalo.png/").status_code,
+                status.HTTP_404_NOT_FOUND,
+            )
+            self.assertTrue(CambioCatalogo.objects.filter(
+                producto=self.product, usuario=self.seller, accion="editado",
+                detalles={"campos": ["fotos"]},
+            ).exists())
+
+    def test_attachments_reject_unsafe_images_and_cross_branch_writes(self):
+        self.client.force_authenticate(self.seller)
+        own = f"{STAFF_PRODUCTS}{self.product.pk}/fotos/"
+        foreign = f"{STAFF_PRODUCTS}{self.other_product.pk}/fotos/"
+        for name, data in (
+            ("regalo.exe", PNG),
+            ("regalo.png", b"<html>not an image</html>"),
+            ("regalo.svg", b"<svg />"),
+            ("regalo.png", PNG[:-2]),
+        ):
+            with self.subTest(filename=name):
+                result = self.client.post(
+                    own, {"foto": SimpleUploadedFile(name, data, "image/png")}, format="multipart",
+                )
+                self.assertEqual(result.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("foto", result.data)
+        with patch("commerce.images.MAX_PHOTO_SIZE", 20):
+            result = self.client.post(
+                own, {"foto": SimpleUploadedFile("regalo.png", PNG, "image/png")},
+                format="multipart",
+            )
+            self.assertEqual(result.status_code, status.HTTP_400_BAD_REQUEST)
+        result = self.client.post(
+            foreign, {"foto": SimpleUploadedFile("regalo.png", PNG, "image/png")},
+            format="multipart",
+        )
+        self.assertEqual(result.status_code, status.HTTP_404_NOT_FOUND)
