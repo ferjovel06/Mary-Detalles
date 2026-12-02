@@ -7,7 +7,9 @@ from .catalog import (
     PublicProductListView,
     StaffProductDetailView,
     StaffProductListView,
+    StaffProductPhotoView,
 )
+from .images import catalog_photo
 from .prices import HistorialCatalogoView, ResolverSolicitudPrecioView, SolicitudesPrecioView
 from .quotes import PublicQuoteCreate, QuoteDetail, QuoteList, QuoteObservationListCreate
 
@@ -15,9 +17,11 @@ urlpatterns = [
     path("sucursales/", SucursalesPublicasView.as_view(), name="sucursales-publicas"),
     path("productos/", PublicProductListView.as_view(), name="catalogo-publico"),
     path("productos/<int:pk>/", PublicProductDetailView.as_view(), name="producto-publico"),
+    path("fotos/<str:filename>/", catalog_photo, name="foto-catalogo"),
     path("cotizaciones/", PublicQuoteCreate.as_view(), name="crear-cotizacion"),
     path("gestion/productos/", StaffProductListView.as_view(), name="gestion-productos"),
     path("gestion/productos/<int:pk>/", StaffProductDetailView.as_view(), name="gestion-producto"),
+    path("gestion/productos/<int:pk>/fotos/", StaffProductPhotoView.as_view(), name="gestion-foto"),
     path("gestion/cotizaciones/", QuoteList.as_view(), name="gestion-cotizaciones"),
     path("gestion/cotizaciones/<int:pk>/", QuoteDetail.as_view(), name="gestion-cotizacion"),
     path("gestion/cotizaciones/<int:pk>/observaciones/", QuoteObservationListCreate.as_view(),

@@ -1,7 +1,7 @@
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
-from .branches import Sucursal
+from .branches import PerfilSucursal, Sucursal
 
 
 def is_commerce_admin(user):
@@ -23,6 +23,15 @@ def scope_by_branch(queryset, user):
     if is_commerce_admin(user):
         return queryset
     return queryset.filter(sucursal_id=get_seller_branch(user).pk)
+
+
+def is_branch_seller(user):
+    return (
+        user.is_authenticated
+        and not is_commerce_admin(user)
+        and user.groups.filter(name="Vendedor").exists()
+        and PerfilSucursal.objects.filter(user=user).exists()
+    )
 
 
 class IsCommerceStaff(BasePermission):

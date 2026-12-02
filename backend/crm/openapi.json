@@ -564,7 +564,8 @@
                     "type": "string"
                   },
                   "telefono": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Número con 8 a 15 dígitos y separadores habituales."
                   },
                   "sucursal": {
                     "type": "integer",
@@ -575,14 +576,17 @@
                     "minimum": 1
                   },
                   "detalles": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
                   }
                 },
                 "required": [
                   "nombre",
                   "telefono",
                   "producto",
-                  "sucursal"
+                  "sucursal",
+                  "detalles"
                 ]
               }
             }
@@ -990,8 +994,28 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Campos inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validacion"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "sucursal",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
       }
     },
     "/api/comercio/gestion/cotizaciones/{pk}/": {
@@ -1791,6 +1815,150 @@
           }
         }
       }
+    },
+    "/api/comercio/gestion/productos/{pk}/fotos/": {
+      "parameters": [
+        {
+          "name": "pk",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Gestión de catálogo"
+        ],
+        "summary": "Adjuntar una foto de catálogo",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "foto": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "foto"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Campos inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Validacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La cuenta carece de permiso para la operación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El registro no existe o está fuera de tu sucursal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Foto adjunta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoComercial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comercio/fotos/{filename}/": {
+      "parameters": [
+        {
+          "name": "filename",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Sitio público"
+        ],
+        "summary": "Obtener una foto de catálogo",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Imagen.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imagen no encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2056,7 +2224,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "format": "uri"
+              "format": "uri-reference"
             }
           },
           "precio_orientativo": {

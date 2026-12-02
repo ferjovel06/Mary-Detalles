@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
 
+from crm.models import Lead
+
 from .branches import PerfilSucursal, Sucursal
 from .catalog import Producto
 
@@ -126,3 +128,23 @@ class CommerceFlowsTests(APITestCase):
         result = admin.patch(f"{route}{self.vendedor.pk}/", {"is_active": False}, format="json")
         self.assertEqual(result.status_code, 200, result.data)
         self.assertEqual(seller.get("/api/comercio/gestion/productos/").status_code, 401)
+
+    def test_perfil_comercial_no_otorga_acceso_a_leads_ajenos_del_crm(self):
+        seller = self.login(self.vendedor.username)
+        data = {
+            "nombre": "Lead de prueba", "correo": "cliente@example.test",
+            "telefono": "80000089", "interes": "Taza", "fuente": "web",
+        }
+        other = Lead.objects.create(**data, asignado_a=self.otro)
+        created = seller.post("/api/leads/", data, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["asignado_a"], self.vendedor.username)
+        self.assertEqual([row["id"] for row in seller.get("/api/leads/").data], [created.data["id"]])
+        self.assertEqual(seller.get(f"/api/leads/{other.pk}/").status_code, 404)
+        reassigned = seller.put(
+            f"/api/leads/{created.data['id']}/",
+            {**data, "asignado_a": self.otro.username},
+            format="json",
+        )
+        self.assertEqual(reassigned.status_code, 400)
+        self.assertEqual(self.login(self.admin.username).get(f"/api/leads/{other.pk}/").status_code, 200)
