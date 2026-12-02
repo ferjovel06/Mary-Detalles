@@ -1,3 +1,5 @@
+import { crmLocation, isCrmPath, loginRoute } from './crm-navigation'
+
 export const estados = ['nuevo', 'contactado', 'cotizado', 'ganado', 'perdido'] as const
 export const fuentes = ['whatsapp', 'instagram', 'facebook', 'web', 'presencial', 'referido', 'otro'] as const
 export const tipos = ['llamada', 'whatsapp', 'correo', 'reunion'] as const
@@ -22,7 +24,6 @@ export const demo = import.meta.env.MODE === 'demo' || import.meta.env.VITE_USE_
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const staffKey = 'crm-session'
 const sessionKey = demo ? 'crm-session-demo' : staffKey
-export const expiredLogin = '/login?motivo=sesion'
 export const getStaffSession = (): Session | null => {
   const existing = JSON.parse(sessionStorage.getItem(staffKey) || 'null') as Session | null
   return existing?.access === 'demo' ? null : existing
@@ -51,7 +52,11 @@ async function request<T>(path: string, method = 'GET', data?: object): Promise<
   if (!response.ok) {
     if (response.status === 401 && token && getSession()?.access === token) {
       session(null)
-      window.location.hash = expiredLogin
+      const current = window.location.hash.slice(1)
+      const { path: currentPath } = crmLocation(current)
+      if (current && isCrmPath(currentPath) && currentPath !== '/login') {
+        window.location.replace('#' + loginRoute(current, true))
+      }
     }
     const result = isJson ? await response.json().catch(() => null) : null
     const detail = result && typeof result === 'object'

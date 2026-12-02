@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { api, demo, estados, expiredLogin, fuentes, tipos, getSession, session, siguientesEstados } from './api'
+import { api, demo, estados, fuentes, tipos, getSession, session, siguientesEstados } from './api'
 import type { Estado, Input, Lead, Session, Tipo } from './api'
+import { crmLocation, leadListing, listReturn, loginDestination, loginRoute, withReturn } from './crm-navigation'
 
 const route = () => window.location.hash.slice(1) || '/leads'
-const go = (path: string) => { window.location.hash = path }
+const go = (path: string) => window.location.replace('#' + path)
 const labels: Record<string, string> = { whatsapp: 'WhatsApp', web: 'Formulario web', reunion: 'Reunión' }
 const label = (value: string) => labels[value] || value.charAt(0).toUpperCase()+value.slice(1)
 const options = (items: readonly string[]) => items.map(value => <option key={value} value={value}>{label(value)}</option>)
@@ -44,29 +45,45 @@ function Login({expired,onLogin}:{expired:boolean;onLogin:(value: Session)=>void
       {notice(error || (expired ? 'Tu sesión venció. Iniciá sesión de nuevo.' : ''))}<button disabled={busy}>{busy?'Ingresando…':'Iniciar sesión'}</button>
     </form>
     {demo && <p className="demo">Demostración · Usuario <b>vendedor</b> o <b>admin</b>, contraseña <b>demo</b>.</p>}
+    <p className="after"><a href="#/tienda">← Volver a la tienda</a></p>
   </section></main>
 }
 
-function Listing() {
-  const [filters,setFilters] = useState({q:'',estado:'',fuente:''})
-  return <><div className="heading"><div><h1>Leads</h1><p>Contactos y oportunidades comerciales</p></div><a className="button" href="#/leads/nuevo">Registrar lead</a></div>
-    <section className="panel"><div className="filters">
-      <label>Buscar<input placeholder="Nombre, correo, teléfono o interés" maxLength={120} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/></label>
-      <label>Estado<select value={filters.estado} onChange={e=>setFilters({...filters,estado:e.target.value})}><option value="">Todos</option>{options(estados)}</select></label>
-      <label>Fuente<select value={filters.fuente} onChange={e=>setFilters({...filters,fuente:e.target.value})}><option value="">Todas</option>{options(fuentes)}</select></label>
-    </div><Results key={JSON.stringify(filters)} filters={filters}/></section></>
+type Filters = {q:string;estado:string;fuente:string}
+
+function BackLink({to}: {to:string}) {
+  const text = to === '/kanban' ? 'Volver al tablero' : /^\/leads\/\d+/.test(to) ? 'Volver al lead' : 'Volver a leads'
+  return <a className="back-link" href={'#' + to}>← {text}</a>
 }
-function Results({filters}:{filters:{q:string;estado:string;fuente:string}}) {
+
+function Listing({params}: {params:URLSearchParams}) {
+  const [filters,setFilters] = useState({
+    q:(params.get('q') ?? '').slice(0,120), estado:params.get('estado') ?? '', fuente:params.get('fuente') ?? '',
+  })
+  const returnTo = leadListing(filters)
+  function changeFilter(field: keyof Filters, value: string) {
+    const updated = {...filters,[field]:value}
+    setFilters(updated)
+    window.history.replaceState(window.history.state, '', '#' + leadListing(updated))
+  }
+  return <><div className="heading"><div><h1>Leads</h1><p>Contactos y oportunidades comerciales</p></div><a className="button" href={'#' + withReturn('/leads/nuevo', returnTo)}>Registrar lead</a></div>
+    <section className="panel"><div className="filters">
+      <label>Buscar<input placeholder="Nombre, correo, teléfono o interés" maxLength={120} value={filters.q} onChange={e=>changeFilter('q',e.target.value)}/></label>
+      <label>Estado<select value={filters.estado} onChange={e=>changeFilter('estado',e.target.value)}><option value="">Todos</option>{options(estados)}</select></label>
+      <label>Fuente<select value={filters.fuente} onChange={e=>changeFilter('fuente',e.target.value)}><option value="">Todas</option>{options(fuentes)}</select></label>
+    </div><Results key={returnTo} filters={filters} returnTo={returnTo}/></section></>
+}
+function Results({filters,returnTo}:{filters:Filters;returnTo:string}) {
   const [request] = useState(() => () => api.list(filters))
   const {data,error} = useData(request)
   if(error) return notice(error)
   if(!data) return <p role="status">Cargando leads…</p>
   if(!data.length) return <p role="status">No se encontraron leads con estos filtros.</p>
   return <div className="table-wrap"><table><thead><tr><th>Nombre</th><th>Interés</th><th>Fuente</th><th>Estado</th><th>Fecha de registro</th></tr></thead>
-    <tbody>{data.map(item=><tr key={item.id}><td><a href={'#/leads/'+item.id}>{item.nombre}</a></td><td>{item.interes}</td><td>{label(item.fuente)}</td><td>{badge(item.estado)}</td><td>{formatDate(item.creado_en)}</td></tr>)}</tbody></table></div>
+    <tbody>{data.map(item=><tr key={item.id}><td><a href={'#' + withReturn('/leads/'+item.id, returnTo)}>{item.nombre}</a></td><td>{item.interes}</td><td>{label(item.fuente)}</td><td>{badge(item.estado)}</td><td>{formatDate(item.creado_en)}</td></tr>)}</tbody></table></div>
 }
 
-function Editor({lead,admin}:{lead?:Lead;admin:boolean}) {
+function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}) {
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,11 +96,11 @@ function Editor({lead,admin}:{lead?:Lead;admin:boolean}) {
     if (admin && assignee !== (lead?.asignado_a ?? null)) input.asignado_a = assignee
     if(!input.nombre || !input.correo || !input.telefono || !input.interes){setError('Completá los campos obligatorios.');return}
     setBusy(true);setError('')
-    try { go('/leads/'+(await api.save(input,lead?.id)).id) }
+    try { go(withReturn('/leads/'+(await api.save(input,lead?.id)).id, returnTo)) }
     catch(reason){setError(message(reason))}
     finally{setBusy(false)}
   }
-  return <><a href={lead?'#/leads/'+lead.id:'#/leads'}>← Volver</a><h1>{lead?'Editar lead':'Registrar lead'}</h1>
+  return <><BackLink to={lead ? withReturn('/leads/'+lead.id, returnTo) : returnTo}/><h1>{lead?'Editar lead':'Registrar lead'}</h1>
     <form className="panel grid" onSubmit={submit}>
       <label>Nombre<input name="nombre" required maxLength={120} defaultValue={lead?.nombre}/></label>
       <label>Correo<input name="correo" type="email" required maxLength={254} defaultValue={lead?.correo}/></label>
@@ -96,10 +113,10 @@ function Editor({lead,admin}:{lead?:Lead;admin:boolean}) {
     </form></>
 }
 
-function LeadPage({id,edit,admin}:{id:number;edit:boolean;admin:boolean}) {
+function LeadPage({id,edit,admin,returnTo}:{id:number;edit:boolean;admin:boolean;returnTo:string}) {
   const [request] = useState(() => () => api.find(id))
   const {data,error} = useData(request)
-  return error ? <><a href="#/leads">← Volver a leads</a>{notice(error)}</> : !data ? <p role="status">Cargando lead…</p> : edit ? <Editor lead={data} admin={admin}/> : <Detail initial={data}/>
+  return error ? <><BackLink to={returnTo}/>{notice(error)}</> : !data ? <p role="status">Cargando lead…</p> : edit ? <Editor lead={data} admin={admin} returnTo={returnTo}/> : <Detail initial={data} returnTo={returnTo}/>
 }
 
 function StatusMove({lead,onMove,busy,disabled=false,compact=false}: {
@@ -184,7 +201,7 @@ function Kanban() {
 
   return <>
     <div className="heading"><div><h1>Kanban</h1><p>Arrastrá una tarjeta o usá su control «Mover a» para avanzar el lead.</p></div>
-      <a href="#/leads/nuevo" className="button">Registrar lead</a>
+      <a href={'#' + withReturn('/leads/nuevo', '/kanban')} className="button">Registrar lead</a>
     </div>
     {notice(error || feedback?.error || '')}
     {feedback && !feedback.error && <p role="status">{feedback.lead.nombre} pasó a {label(feedback.lead.estado)}.</p>}
@@ -202,7 +219,7 @@ function Kanban() {
           {items.map(lead => <article key={lead.id} className="kanban-card"
             draggable={pendingId === null && siguientesEstados[lead.estado].length > 0}
             onDragStart={event => dragStart(event, lead)} onDragEnd={() => setDragId(null)}>
-            <h3><a id={`kanban-lead-${lead.id}`} href={`#/leads/${lead.id}`} draggable={false}>{lead.nombre}</a></h3>
+            <h3><a id={`kanban-lead-${lead.id}`} href={'#' + withReturn('/leads/'+lead.id, '/kanban')} draggable={false}>{lead.nombre}</a></h3>
             <p>{lead.interes}</p>
             <StatusMove lead={lead} onMove={next => move(lead, next)} busy={pendingId === lead.id} disabled={pendingId !== null} compact/>
           </article>)}
@@ -212,7 +229,7 @@ function Kanban() {
   </>
 }
 
-function Detail({initial}:{initial:Lead}) {
+function Detail({initial,returnTo}:{initial:Lead;returnTo:string}) {
   const [lead,setLead] = useState(initial)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
@@ -222,10 +239,12 @@ function Detail({initial}:{initial:Lead}) {
     catch(reason){setError(message(reason))}
     finally{setBusy(false)}
   }
-  return <><a href="#/leads">← Volver a leads</a><div className="heading"><div><h1>{lead.nombre}</h1><p>{lead.interes}</p></div>
-    <a className="button secondary" href={'#/leads/'+lead.id+'/editar'}>Editar lead</a></div>
+  const phone = lead.telefono.replace(/[^\d+]/g, '')
+  return <><BackLink to={returnTo}/><div className="heading"><div><h1>{lead.nombre}</h1><p>{lead.interes}</p></div>
+    <a className="button secondary" href={'#' + withReturn('/leads/'+lead.id+'/editar', returnTo)}>Editar lead</a></div>
     <div className="grid"><section className="panel"><h2>Datos de contacto</h2><dl>
-      <dt>Correo</dt><dd>{lead.correo}</dd><dt>Teléfono</dt><dd>{lead.telefono}</dd><dt>Fuente</dt><dd>{label(lead.fuente)}</dd>
+      <dt>Correo</dt><dd><a href={'mailto:' + encodeURIComponent(lead.correo).replace('%40', '@')}>{lead.correo}</a></dd>
+      <dt>Teléfono</dt><dd>{phone ? <a href={'tel:' + phone}>{lead.telefono}</a> : lead.telefono}</dd><dt>Fuente</dt><dd>{label(lead.fuente)}</dd>
       <dt>Fecha de registro</dt><dd>{formatDate(lead.creado_en)}</dd><dt>Vendedor</dt><dd>{lead.asignado_a || 'Sin asignar'}</dd>
       {lead.mensaje && <><dt>Mensaje</dt><dd>{lead.mensaje}</dd></>}</dl></section>
       <section className="panel"><h2>Estado actual</h2><div aria-live="polite">{badge(lead.estado)}</div>
@@ -273,23 +292,32 @@ function Metrics() {
 }
 
 export default function CRM(){
-  const [path,setPath]=useState(route)
+  const [current,setCurrent]=useState(route)
   const [user,setUser]=useState(getSession)
   useEffect(()=>{
-    const sync=()=>{setPath(route());setUser(getSession())}
+    const sync=()=>{setCurrent(route());setUser(getSession())}
     window.addEventListener('hashchange',sync)
     return ()=>window.removeEventListener('hashchange',sync)
   },[])
-  const loginPath = path === '/login' || path === expiredLogin
-  useEffect(()=>{if(!user&&!loginPath)go('/login');if(user&&loginPath)go('/leads')},[loginPath,user])
-  if(!user)return <Login expired={path === expiredLogin} onLogin={value=>{session(value);setUser(value);go('/leads')}}/>
+  const { path, params } = crmLocation(current)
+  const loginPath = path === '/login'
+  const destination = loginDestination(params.get('continuar'))
+  useEffect(()=>{
+    if(!user&&!loginPath)go(loginRoute(current))
+    if(user&&loginPath)go(destination)
+  },[current, destination, loginPath, user])
+  if(!user)return <Login expired={params.get('motivo') === 'sesion'} onLogin={value=>{session(value);setUser(value);go(destination)}}/>
+  const returnTo = listReturn(params.get('volver'))
   const admin = user.usuario.rol === 'administrador'
   const match=path.match(/^\/leads\/(\d+)(\/editar)?$/)
   const content=path==='/metricas'
     ? (admin ? <Metrics/> : <><h1>Métricas</h1>{notice('Las métricas están reservadas para administradores.')}</>)
-    : path==='/kanban'?<Kanban/>:path==='/leads/nuevo'?<Editor admin={admin}/>:match?<LeadPage key={path} id={Number(match[1])} edit={!!match[2]} admin={admin}/>:<Listing/>
+    : path==='/kanban'?<Kanban/>:path==='/leads/nuevo'?<Editor admin={admin} returnTo={returnTo}/>
+      :match?<LeadPage key={path} id={Number(match[1])} edit={!!match[2]} admin={admin} returnTo={returnTo}/>
+      :path==='/leads'?<Listing key={current} params={params}/>
+      :<><h1>Página no disponible</h1><BackLink to="/leads"/></>
   return <><header><div className="shell nav"><a className="brand" href="#/leads"><span className="mark">MD</span>Mary Detalles CRM</a>
     <nav aria-label="Menú principal"><a href="#/leads" aria-current={path.startsWith('/leads')?'page':undefined}>Leads</a><a href="#/kanban" aria-current={path==='/kanban'?'page':undefined}>Kanban</a>{admin && <a href="#/metricas" aria-current={path==='/metricas'?'page':undefined}>Métricas</a>}</nav>
-    <div className="account"><span>{user.usuario.username} · {label(user.usuario.rol)}</span><button className="secondary" onClick={()=>{session(null);setUser(null);go('/login')}}>Cerrar sesión</button></div></div></header>
+    <div className="account"><a href="#/gestion">Gestión</a><a href="#/tienda">Tienda</a><span>{user.usuario.username} · {label(user.usuario.rol)}</span><button className="secondary" onClick={()=>{session(null);setCurrent('/login');setUser(null);go('/login')}}>Cerrar sesión</button></div></div></header>
     <main className="shell content">{content}</main></>
 }

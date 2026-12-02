@@ -74,3 +74,7 @@ button,.button{display:inline-flex;align-items:center;justify-content:center;min
   .kanban-board { grid-template-columns: minmax(0, 1fr); }
   .kanban-column { min-height: 0; }
 }
+.account { flex-wrap: wrap; }
+.account a { padding: .4rem .25rem; }
+.back-link { display: inline-flex; align-items: center; min-height: 2.5rem; }
+.content dd a { overflow-wrap: anywhere; }

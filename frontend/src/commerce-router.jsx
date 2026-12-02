@@ -3,6 +3,7 @@ import CRM from './crm'
 import crmStyles from './crm.css?inline'
 import Staff from './staff'
 import Storefront from './storefront'
+import { isCrmPath } from './crm-navigation'
 
 const currentRoute = () => window.location.hash.slice(1) || '/'
 
@@ -14,7 +15,7 @@ function subscribe(callback) {
 export default function CommerceRouter() {
   const route = useSyncExternalStore(subscribe, currentRoute)
   const [path, search = ''] = route.split('?')
-  const crm = /^\/(leads(?:\/|$)|metricas$|login$|kanban$)/.test(path)
+  const crm = isCrmPath(path.replace(/\/+$/, ''))
     || (path === '/' && import.meta.env.MODE === 'demo')
   const staff = path === '/gestion' || path.startsWith('/gestion/')
 
