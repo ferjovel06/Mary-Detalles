@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .auth import issue_token
+from .permissions import get_crm_role
 
 
 class LoginInput(serializers.Serializer):
@@ -29,12 +30,8 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        groups = set(user.groups.values_list("name", flat=True))
-        if user.is_superuser or "Administrador" in groups:
-            role = "administrador"
-        elif "Vendedor" in groups:
-            role = "vendedor"
-        else:
+        role = get_crm_role(user)
+        if role is None:
             raise PermissionDenied("La cuenta no tiene un rol en el CRM.")
         return Response({
             "access": issue_token(user, "access", timedelta(minutes=30)),
