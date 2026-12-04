@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import Interaccion, Lead
+from crm.models.interactions import Interaccion
+from crm.models.leads import Lead
 
 
 @admin.register(Lead)

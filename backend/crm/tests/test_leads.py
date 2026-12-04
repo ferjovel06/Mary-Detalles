@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 
-from .models import Lead
+from crm.models.leads import Lead
 
 
 class Week4Cases(APITestCase):
@@ -98,17 +98,20 @@ class LeadPermissionCases(APITestCase):
         cls.other = Lead.objects.create(**cls.payload, asignado_a=cls.other_seller)
         cls.unassigned = Lead.objects.create(**cls.payload)
 
-    def test_seller_sees_own_leads_only_even_with_filters(self):
+    def test_seller_sees_own_and_unassigned_leads_even_with_filters(self):
         self.client.force_authenticate(self.seller)
         result = self.client.get("/api/leads/?q=Andrea&fuente=instagram&estado=nuevo")
         self.assertEqual(result.status_code, 200)
-        self.assertEqual([item["id"] for item in result.data], [self.own.pk])
+        self.assertCountEqual([item["id"] for item in result.data], [self.own.pk, self.unassigned.pk])
 
-        for lead in (self.other, self.unassigned):
-            with self.subTest(lead=lead.pk):
-                url = f"/api/leads/{lead.pk}/"
-                self.assertEqual(self.client.get(url).status_code, 404)
-                self.assertEqual(self.client.put(url, self.payload, format="json").status_code, 404)
+        other_url = f"/api/leads/{self.other.pk}/"
+        self.assertEqual(self.client.get(other_url).status_code, 404)
+        self.assertEqual(self.client.put(other_url, self.payload, format="json").status_code, 404)
+        unassigned_url = f"/api/leads/{self.unassigned.pk}/"
+        self.assertEqual(self.client.get(unassigned_url).status_code, 200)
+        self.assertEqual(self.client.put(unassigned_url, self.payload, format="json").status_code, 200)
+        self.unassigned.refresh_from_db()
+        self.assertIsNone(self.unassigned.asignado_a_id)
 
     def test_seller_cannot_assign_another_user_or_unassign(self):
         self.client.force_authenticate(self.seller)
@@ -117,10 +120,14 @@ class LeadPermissionCases(APITestCase):
                 payload = {**self.payload, "asignado_a": assignee}
                 created = self.client.post("/api/leads/", payload, format="json")
                 updated = self.client.put(f"/api/leads/{self.own.pk}/", payload, format="json")
-                self.assertEqual(created.status_code, 400)
-                self.assertIn("asignado_a", created.data)
-                self.assertEqual(updated.status_code, 400)
-                self.assertIn("asignado_a", updated.data)
+                self.assertEqual(created.status_code, 403)
+                self.assertEqual(updated.status_code, 403)
+
+        claim = self.client.put(
+            f"/api/leads/{self.unassigned.pk}/",
+            {**self.payload, "asignado_a": self.seller.username}, format="json",
+        )
+        self.assertEqual(claim.status_code, 403)
 
         self.own.refresh_from_db()
         self.assertEqual(self.own.asignado_a, self.seller)

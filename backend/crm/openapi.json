@@ -84,6 +84,7 @@
           "Leads"
         ],
         "summary": "Listar y buscar leads",
+        "description": "El vendedor ve sus leads y los no asignados. El administrador ve todos.",
         "operationId": "listarLeads",
         "parameters": [
           {
@@ -2115,7 +2116,7 @@
             }
           }
         },
-        "description": "Transiciones: nuevo → contactado → cotizado → ganado o perdido. Enviar el estado actual es idempotente."
+        "description": "Nuevo admite contactado o perdido. Contactado admite cotizado o perdido. Cotizado admite ganado o perdido. Cada cambio se registra en el historial. Repetir el estado actual es idempotente. El vendedor solo cambia sus leads asignados."
       }
     },
     "/api/leads/{pk}/interacciones/": {
@@ -2198,6 +2199,7 @@
           "Interacciones"
         ],
         "summary": "Registrar un contacto",
+        "description": "El vendedor registra interacciones en sus leads asignados. Los cambios de estado quedan registrados de forma autom\u00e1tica.",
         "operationId": "registrarInteraccion",
         "requestBody": {
           "required": true,
@@ -2282,6 +2284,7 @@
           "Métricas"
         ],
         "summary": "Consultar indicadores del CRM",
+        "description": "El administrador recibe m\u00e9tricas de todos los leads. El vendedor recibe m\u00e9tricas solo de sus leads asignados.",
         "operationId": "consultarMetricas",
         "responses": {
           "200": {
@@ -3565,7 +3568,8 @@
               "llamada",
               "whatsapp",
               "correo",
-              "reunion"
+              "reunion",
+              "cambio_estado"
             ]
           },
           "nota": {

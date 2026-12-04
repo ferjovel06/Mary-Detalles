@@ -1,12 +1,20 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from rest_framework.permissions import BasePermission
+from rest_framework.exceptions import PermissionDenied
 
-from .models import Lead
+from crm.models.leads import Lead
 
 
 ADMINISTRATOR = "administrador"
+
+
 SELLER = "vendedor"
+
+
 ADMINISTRATOR_GROUP = "Administrador"
+
+
 SELLER_GROUP = "Vendedor"
 
 
@@ -30,14 +38,21 @@ def active_sellers():
     ).exclude(groups__name=ADMINISTRATOR_GROUP)
 
 
-def visible_leads(user, queryset=None):
+def visible_leads(user, queryset=None, *, include_unassigned=False):
     leads = Lead.objects.all() if queryset is None else queryset
     role = get_crm_role(user)
     if role == ADMINISTRATOR:
         return leads
     if role == SELLER:
+        if include_unassigned:
+            return leads.filter(Q(asignado_a=user) | Q(asignado_a__isnull=True))
         return leads.filter(asignado_a=user)
     return leads.none()
+
+
+def require_assigned_lead(user, lead):
+    if get_crm_role(user) == SELLER and lead.asignado_a_id != user.pk:
+        raise PermissionDenied("Esta acción requiere un lead asignado a tu cuenta.")
 
 
 class IsCRMUser(BasePermission):

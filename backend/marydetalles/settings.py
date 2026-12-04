@@ -124,7 +124,7 @@ if os.getenv("POSTGRES_HOST"):
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "crm.auth.JWTAuthentication",
+        "crm.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }

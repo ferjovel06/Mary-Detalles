@@ -1,19 +1,14 @@
 from datetime import timedelta
-
 from django.contrib.auth import authenticate
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .auth import issue_token
-from .permissions import get_crm_role
-
-
-class LoginInput(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
-    password = serializers.CharField(max_length=128, trim_whitespace=False, write_only=True)
+from crm.authentication import issue_token
+from crm.permissions import get_crm_role
+from crm.serializers.login import LoginInput
 
 
 class LoginView(APIView):

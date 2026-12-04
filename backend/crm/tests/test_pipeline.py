@@ -5,7 +5,8 @@ from django.contrib.auth.models import Group
 from django.db.models import QuerySet
 from rest_framework.test import APITestCase
 
-from .models import Lead
+from crm.models.interactions import Interaccion
+from crm.models.leads import Lead
 
 
 class LeadStatusTests(APITestCase):
@@ -46,6 +47,23 @@ class LeadStatusTests(APITestCase):
                 self.assertEqual(lead.estado, terminal)
                 other_terminal = Lead.Estado.PERDIDO if terminal == Lead.Estado.GANADO else Lead.Estado.GANADO
                 self.assertEqual(self.change_status(lead, other_terminal).status_code, 400)
+                self.assertEqual(lead.interacciones.filter(tipo=Interaccion.Tipo.CAMBIO_ESTADO).count(), 3)
+
+    def test_marks_leads_lost_early_and_records_one_interaction(self):
+        for start in (Lead.Estado.NUEVO, Lead.Estado.CONTACTADO):
+            with self.subTest(start=start):
+                lead = self.create_lead(estado=start)
+                self.assertEqual(self.change_status(lead, Lead.Estado.PERDIDO).status_code, 200)
+                self.assertEqual(self.change_status(lead, Lead.Estado.PERDIDO).status_code, 200)
+                entry = lead.interacciones.get()
+                self.assertEqual(entry.tipo, Interaccion.Tipo.CAMBIO_ESTADO)
+                self.assertEqual(entry.registrada_por, self.seller)
+                self.assertIn("Perdido", entry.nota)
+
+    def test_seller_cannot_move_unassigned_leads(self):
+        lead = self.create_lead(asignado_a=None)
+        self.assertEqual(self.change_status(lead, Lead.Estado.CONTACTADO).status_code, 403)
+        self.assertFalse(lead.interacciones.exists())
 
     def test_rejects_unknown_states_skips_and_reversals(self):
         lead = self.create_lead(estado=Lead.Estado.CONTACTADO)

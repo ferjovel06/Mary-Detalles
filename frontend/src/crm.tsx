@@ -1,29 +1,33 @@
 import { useEffect, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
-import { api, demo, estados, fuentes, tipos, getSession, session, siguientesEstados } from './api'
+import { api, canFollowUp, demo, estados, fuentes, tipos, getSession, session, siguientesEstados } from './api'
 import type { Estado, Input, Lead, Session, Tipo } from './api'
 import { crmLocation, leadListing, listReturn, loginDestination, loginRoute, withReturn } from './crm-navigation'
 
 const route = () => window.location.hash.slice(1) || '/leads'
 const go = (path: string) => window.location.replace('#' + path)
-const labels: Record<string, string> = { whatsapp: 'WhatsApp', web: 'Formulario web', reunion: 'Reunión' }
+const labels: Record<string, string> = { whatsapp: 'WhatsApp', web: 'Formulario web', reunion: 'Reunión', cambio_estado: 'Cambio de estado' }
 const label = (value: string) => labels[value] || value.charAt(0).toUpperCase()+value.slice(1)
 const options = (items: readonly string[]) => items.map(value => <option key={value} value={value}>{label(value)}</option>)
 const formatDate = (value: string) => new Intl.DateTimeFormat('es-NI', {dateStyle:'medium'}).format(new Date(value))
 const formatDateTime = (value: string) => new Intl.DateTimeFormat('es-NI', {dateStyle:'medium',timeStyle:'short'}).format(new Date(value))
 const message = (error: unknown) => error instanceof Error ? error.message : 'Ocurrió un error.'
 const notice = (error: string) => error && <p className="error" role="alert">{error}</p>
+const loadError = (error: string, retry: () => void) => error && <>
+  {notice(error)}<button type="button" className="secondary" onClick={retry}>Reintentar</button>
+</>
 const badge = (estado: string) => <span className={'badge '+estado}>{label(estado)}</span>
 
-function useData<T>(request: () => Promise<T>) {
+function useData<T>(request: () => Promise<T>, revision?: string) {
   const [data,setData] = useState<T>()
   const [error,setError] = useState('')
+  const [attempt,setAttempt] = useState(0)
   useEffect(() => {
     let active = true
     request().then(result => { if(active){setData(result);setError('')} }).catch(reason => { if(active)setError(message(reason)) })
     return () => { active = false }
-  },[request])
-  return {data,error,setData}
+  },[request,revision,attempt])
+  return {data,error,setData,retry: () => { setError(''); setAttempt(value => value + 1) }}
 }
 
 function Login({expired,onLogin}:{expired:boolean;onLogin:(value: Session)=>void}) {
@@ -75,8 +79,8 @@ function Listing({params}: {params:URLSearchParams}) {
 }
 function Results({filters,returnTo}:{filters:Filters;returnTo:string}) {
   const [request] = useState(() => () => api.list(filters))
-  const {data,error} = useData(request)
-  if(error) return notice(error)
+  const {data,error,retry} = useData(request)
+  if(error) return loadError(error,retry)
   if(!data) return <p role="status">Cargando leads…</p>
   if(!data.length) return <p role="status">No se encontraron leads con estos filtros.</p>
   return <div className="table-wrap"><table><thead><tr><th>Nombre</th><th>Interés</th><th>Fuente</th><th>Estado</th><th>Fecha de registro</th></tr></thead>
@@ -115,8 +119,8 @@ function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}
 
 function LeadPage({id,edit,admin,returnTo}:{id:number;edit:boolean;admin:boolean;returnTo:string}) {
   const [request] = useState(() => () => api.find(id))
-  const {data,error} = useData(request)
-  return error ? <><BackLink to={returnTo}/>{notice(error)}</> : !data ? <p role="status">Cargando lead…</p> : edit ? <Editor lead={data} admin={admin} returnTo={returnTo}/> : <Detail initial={data} returnTo={returnTo}/>
+  const {data,error,retry} = useData(request)
+  return error ? <><BackLink to={returnTo}/>{loadError(error,retry)}</> : !data ? <p role="status">Cargando lead…</p> : edit ? <Editor lead={data} admin={admin} returnTo={returnTo}/> : <Detail initial={data} returnTo={returnTo}/>
 }
 
 function StatusMove({lead,onMove,busy,disabled=false,compact=false}: {
@@ -127,7 +131,7 @@ function StatusMove({lead,onMove,busy,disabled=false,compact=false}: {
   compact?: boolean
 }) {
   const allowed = siguientesEstados[lead.estado]
-  if (!allowed.length) return null
+  if (!allowed.length || !canFollowUp(lead)) return null
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -152,7 +156,7 @@ function loadKanban() {
 }
 
 function Kanban() {
-  const {data,error,setData} = useData(loadKanban)
+  const {data,error,setData,retry} = useData(loadKanban)
   const [dragId,setDragId] = useState<number | null>(null)
   const [pendingId,setPendingId] = useState<number | null>(null)
   const [feedback,setFeedback] = useState<{lead: Lead; error?: string} | null>(null)
@@ -163,7 +167,7 @@ function Kanban() {
   }, [feedback])
 
   async function move(lead: Lead, estado: Estado) {
-    if (pendingId !== null || !siguientesEstados[lead.estado].includes(estado)) return
+    if (pendingId !== null || !canFollowUp(lead) || !siguientesEstados[lead.estado].includes(estado)) return
     setFeedback(null)
     setPendingId(lead.id)
     try {
@@ -203,7 +207,7 @@ function Kanban() {
     <div className="heading"><div><h1>Kanban</h1><p>Arrastrá una tarjeta o usá su control «Mover a» para avanzar el lead.</p></div>
       <a href={'#' + withReturn('/leads/nuevo', '/kanban')} className="button">Registrar lead</a>
     </div>
-    {notice(error || feedback?.error || '')}
+    {error ? loadError(error,retry) : notice(feedback?.error || '')}
     {feedback && !feedback.error && <p role="status">{feedback.lead.nombre} pasó a {label(feedback.lead.estado)}.</p>}
     {!data && !error && <p role="status">Cargando tablero…</p>}
     {data && <div className="kanban-board">
@@ -217,7 +221,7 @@ function Kanban() {
           <h2 id={`kanban-${estado}`}><span className={`badge ${estado}`}>{label(estado)}</span> <span>{items.length}</span></h2>
           {items.length === 0 && <p className="kanban-empty">Sin leads</p>}
           {items.map(lead => <article key={lead.id} className="kanban-card"
-            draggable={pendingId === null && siguientesEstados[lead.estado].length > 0}
+            draggable={pendingId === null && canFollowUp(lead) && siguientesEstados[lead.estado].length > 0}
             onDragStart={event => dragStart(event, lead)} onDragEnd={() => setDragId(null)}>
             <h3><a id={`kanban-lead-${lead.id}`} href={'#' + withReturn('/leads/'+lead.id, '/kanban')} draggable={false}>{lead.nombre}</a></h3>
             <p>{lead.interes}</p>
@@ -251,12 +255,12 @@ function Detail({initial,returnTo}:{initial:Lead;returnTo:string}) {
         <StatusMove lead={lead} onMove={change} busy={busy}/>
         {error && <div className="after">{notice(error)}</div>}
       </section></div>
-    <Interactions id={lead.id}/></>
+    <Interactions id={lead.id} revision={lead.actualizado_en} canAdd={canFollowUp(lead)}/></>
 }
 
-function Interactions({id}:{id:number}) {
+function Interactions({id, revision, canAdd}:{id:number; revision:string; canAdd:boolean}) {
   const [request] = useState(() => () => api.interactions(id))
-  const {data,error,setData} = useData(request)
+  const {data,error,setData,retry} = useData(request, revision)
   const [formError,setFormError] = useState('')
   const [busy,setBusy] = useState(false)
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -272,20 +276,20 @@ function Interactions({id}:{id:number}) {
     }catch(reason){setFormError(message(reason))}
     finally{setBusy(false)}
   }
-  return <section className="panel after"><h2>Interacciones</h2>{notice(error)}
+  return <section className="panel after"><h2>Interacciones</h2>{loadError(error,retry)}
     {!data && !error && <p role="status">Cargando interacciones…</p>}
     {data && (data.length ? <ul>{data.map(item=><li key={item.id}><strong>{label(item.tipo)}</strong> · <time dateTime={item.fecha}>{formatDateTime(item.fecha)}</time>{item.registrada_por && ` · ${item.registrada_por}`}<p className="interaction-note">{item.nota}</p></li>)}</ul> : <p>Aún no hay interacciones.</p>)}
-    <form className="grid" onSubmit={submit}><label>Tipo<select name="tipo">{options(tipos)}</select></label>
+    {canAdd && <form className="grid" onSubmit={submit}><label>Tipo<select name="tipo">{options(tipos)}</select></label>
       <label>Fecha<input name="fecha" type="datetime-local" required/></label><label className="wide">Nota<textarea name="nota" rows={3} maxLength={2000} required/></label>
       <div className="wide">{notice(formError)}<button disabled={busy || !data}>{busy ? 'Registrando…' : 'Registrar interacción'}</button></div>
-    </form></section>
+    </form>}</section>
 }
 
 function Metrics() {
-  const {data,error}=useData(api.metrics)
+  const {data,error,retry}=useData(api.metrics)
   const chart=(title:string,counts:Record<string,number>)=><section className="panel"><h2>{title}</h2><ul className="chart">
     {Object.entries(counts).map(([key,count])=><li key={key}><span>{label(key)}</span><span className="bar"><span style={{width:(data?.total ? count/data.total*100 : 0)+'%'}}/></span><b>{count}</b></li>)}</ul></section>
-  return <><h1>Métricas</h1>{notice(error)}{!data && !error && <p role="status">Cargando métricas…</p>}{data && <>
+  return <><h1>Métricas</h1>{loadError(error,retry)}{!data && !error && <p role="status">Cargando métricas…</p>}{data && <>
     <div className="grid summary"><section className="panel"><h2>Total de leads</h2><strong>{data.total}</strong></section>
       <section className="panel"><h2>Tasa de conversión</h2><strong>{data.tasa_conversion}%</strong><p>Leads ganados sobre el total.</p></section></div>
     <div className="grid">{chart('Leads por estado',data.por_estado)}{chart('Leads por fuente',data.por_fuente)}</div></>}</>
@@ -311,13 +315,13 @@ export default function CRM(){
   const admin = user.usuario.rol === 'administrador'
   const match=path.match(/^\/leads\/(\d+)(\/editar)?$/)
   const content=path==='/metricas'
-    ? (admin ? <Metrics/> : <><h1>Métricas</h1>{notice('Las métricas están reservadas para administradores.')}</>)
+    ? <Metrics/>
     : path==='/kanban'?<Kanban/>:path==='/leads/nuevo'?<Editor admin={admin} returnTo={returnTo}/>
       :match?<LeadPage key={path} id={Number(match[1])} edit={!!match[2]} admin={admin} returnTo={returnTo}/>
       :path==='/leads'?<Listing key={current} params={params}/>
       :<><h1>Página no disponible</h1><BackLink to="/leads"/></>
   return <><header><div className="shell nav"><a className="brand" href="#/leads"><span className="mark">MD</span>Mary Detalles CRM</a>
-    <nav aria-label="Menú principal"><a href="#/leads" aria-current={path.startsWith('/leads')?'page':undefined}>Leads</a><a href="#/kanban" aria-current={path==='/kanban'?'page':undefined}>Kanban</a>{admin && <a href="#/metricas" aria-current={path==='/metricas'?'page':undefined}>Métricas</a>}</nav>
+    <nav aria-label="Menú principal"><a href="#/leads" aria-current={path.startsWith('/leads')?'page':undefined}>Leads</a><a href="#/kanban" aria-current={path==='/kanban'?'page':undefined}>Kanban</a><a href="#/metricas" aria-current={path==='/metricas'?'page':undefined}>Métricas</a></nav>
     <div className="account"><a href="#/gestion">Gestión</a><a href="#/tienda">Tienda</a><span>{user.usuario.username} · {label(user.usuario.rol)}</span><button className="secondary" onClick={()=>{session(null);setCurrent('/login');setUser(null);go('/login')}}>Cerrar sesión</button></div></div></header>
     <main className="shell content">{content}</main></>
 }

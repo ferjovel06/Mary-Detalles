@@ -4,7 +4,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 
-from .models import Interaccion, Lead
+from crm.models.interactions import Interaccion
+from crm.models.leads import Lead
 
 
 class LeadInteractionsTests(APITestCase):
@@ -31,6 +32,21 @@ class LeadInteractionsTests(APITestCase):
     def test_requires_authentication(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
         self.assertEqual(self.client.post(self.url, self.payload, format="json").status_code, 401)
+
+    def test_seller_can_read_but_cannot_add_notes_to_unassigned_lead(self):
+        self.client.force_authenticate(self.vendedor)
+        lead = self.create_lead(None)
+        url = f"/api/leads/{lead.pk}/interacciones/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, self.payload, format="json").status_code, 403)
+
+    def test_manual_interaction_cannot_impersonate_status_history(self):
+        self.client.force_authenticate(self.vendedor)
+        result = self.client.post(
+            self.url, {**self.payload, "tipo": Interaccion.Tipo.CAMBIO_ESTADO}, format="json",
+        )
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("tipo", result.data)
 
     def test_requires_crm_role(self):
         user = get_user_model().objects.create_user(username="sin_rol")

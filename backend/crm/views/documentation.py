@@ -1,13 +1,12 @@
-from pathlib import Path
-
 from django.http import FileResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
+from pathlib import Path
 
 
 @require_safe
 def openapi_schema(request):
-    schema = Path(__file__).with_name("openapi.json")
+    schema = Path(__file__).resolve().parents[1] / "openapi.json"
     return FileResponse(schema.open("rb"), content_type="application/json")
 
 

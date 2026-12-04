@@ -148,7 +148,7 @@ class CommerceFlowsTests(APITestCase):
             {**data, "asignado_a": self.otro.username},
             format="json",
         )
-        self.assertEqual(reassigned.status_code, 400)
+        self.assertEqual(reassigned.status_code, 403)
         self.assertEqual(self.login(self.admin.username).get(f"/api/leads/{other.pk}/").status_code, 200)
 
     def test_solo_admin_gestiona_categorias_y_se_conservan_los_productos(self):
