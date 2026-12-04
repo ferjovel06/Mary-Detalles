@@ -4,7 +4,7 @@ services:
     runtime: python
     branch: prod
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements-production.txt && python manage.py collectstatic --noinput
     startCommand: python manage.py migrate --noinput && exec gunicorn marydetalles.wsgi:application --bind 0.0.0.0:$PORT
     healthCheckPath: /api/health/
@@ -21,17 +21,10 @@ services:
         fromDatabase:
           name: mary-detalles-db
           property: connectionString
-      - key: DJANGO_MEDIA_ROOT
-        value: /opt/render/project/src/media
-    disk:
-      name: catalog-media
-      mountPath: /opt/render/project/src/media
-      sizeGB: 1
 
 databases:
   - name: mary-detalles-db
-    plan: basic-256mb
+    plan: free
     databaseName: marydetalles
     user: marydetalles
-    diskSizeGB: 1
     ipAllowList: []
