@@ -164,6 +164,10 @@ body { margin: 0; }
 .md-branch-info dd, .md-quote-data dd { margin: 0; overflow-wrap: anywhere; }
 .md-branch-detail > .md-photo { border-radius: .75rem; max-height: 270px; }
 .md-map { background: #faf4f9; }
+.md-location-field { min-width: 0; display: grid; gap: .7rem; padding: .75rem; border: 1px solid #e2d3e5; border-radius: .75rem; }
+.md-location-field p { margin: 0; }
+.md-map-picker { min-height: 18rem; border-radius: .6rem; isolation: isolate; }
+.md-map-picker img { max-width: none; }
 .md-map iframe { display: block; width: 100%; min-height: 19rem; margin-bottom: 1rem; border: 0; border-radius: .75rem; }
 .md-customer-auth { width: min(100%, 34rem); margin-inline: auto; }
 .md-quote { grid-template-columns: minmax(0, .75fr) minmax(0, 1fr); }

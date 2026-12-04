@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
 import CustomerPortal from './customer-portal'
+import { embeddedMap } from './branch-map'
 
 import { storefrontArt } from './storefront-art'
 import './storefront.css'
@@ -310,14 +311,6 @@ function BranchInfo({ branch, compact = false }) {
       {!compact && <a className="md-button" href={link('/catalogo', { sucursal: branch.slug })}>Ver catálogo de esta sucursal</a>}
     </div>
   </div>
-}
-
-function embeddedMap(value) {
-  if (!URL.canParse(value)) return ''
-  const url = new URL(value)
-  const google = url.hostname === 'www.google.com' && url.pathname === '/maps/embed'
-  const openStreetMap = url.hostname === 'www.openstreetmap.org' && url.pathname === '/export/embed.html'
-  return url.protocol === 'https:' && !url.port && (google || openStreetMap) ? url.href : ''
 }
 
 function Branches({ resource, slug, contact }) {
