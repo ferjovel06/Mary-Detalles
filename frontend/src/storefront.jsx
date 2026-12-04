@@ -9,11 +9,6 @@ import imgHeroCategorias from './assets/productos/Regalo personalizado · Fotogr
 import imgHeroPromociones from './assets/productos/Empaque rosa.png'
 import imgHeroCotizar from './assets/productos/Tarjeta personalizada.png'
 
-function getProductPhoto(product, index = 0) {
-  if (product?.fotos?.length) return product.fotos[0]
-  return fallbackProductPhotos[index % fallbackProductPhotos.length]
-}
-
 const root = '#/tienda'
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
 const nav = [
@@ -77,11 +72,10 @@ function Photo({ url, alt = '' }) {
     : <div className="md-photo md-photo-empty"><span>Sin fotografía</span></div>
 }
 
-function ProductCard({ product, index = 0 }) {
-  const displayPhoto = getProductPhoto(product, index)
+function ProductCard({ product }) {
   return <article className="md-product md-card">
     <a className="md-product-photo" href={link('/producto/' + product.id)} aria-label={'Ver ' + product.nombre}>
-      <Photo key={displayPhoto} url={displayPhoto} alt={product.nombre} />
+      <Photo key={product.fotos?.[0]} url={product.fotos?.[0]} />
     </a>
     <div className="md-product-copy">
       <h3>{product.nombre}</h3>
@@ -248,7 +242,7 @@ function WhatsApp({ branch, message, children }) {
 function Detail({ id }) {
   const isDemo = String(id).startsWith('demo-')
   const resource = useResource(isDemo ? null : 'productos/' + id + '/')
-  const product = isDemo ? fallbackProducts.find(item => item.id === id) : resource.data
+  const product = resource.data
   const related = useResource(product && !isDemo ? 'productos/?' + terms({ categoria: product.categoria }) : null)
   const [photo, setPhoto] = useState(0)
   const [message, setMessage] = useState('')
@@ -330,13 +324,13 @@ function Branches({ resource, slug, contact }) {
   const branches = rows(resource.data)
   const branch = branches.find(item => item.slug === slug)
   if (slug && branch) {
-    const map = /^https?:\/\//i.test(branch.mapa_url) ? branch.mapa_url : ''
+    const map = /^https?:///i.test(branch.mapa_url) ? branch.mapa_url : ''
     const embed = embeddedMap(map)
     return <>
-      <Hero photo={imgBolsaSucursal} title={'Nuestra sucursal en ' + branch.nombre}
+      <Hero title={'Nuestra sucursal en ' + branch.nombre}
         subtitle="Consulta la información de la sucursal antes de visitarnos." />
       <section className="md-section md-branch-detail">
-        <Photo url={getBranchPhoto(branch)} alt={'Sucursal ' + branch.nombre} />
+        <Photo />
         <div className="md-card"><BranchInfo branch={branch} /></div>
       </section>
       <section className="md-section md-map md-card" aria-label="Ubicación en mapa"><div>
