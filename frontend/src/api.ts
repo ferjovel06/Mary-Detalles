@@ -9,12 +9,12 @@ export type Tipo = typeof tipos[number]
 export type Session = { access: string; usuario: { username: string; rol: 'vendedor' | 'administrador' } }
 export type Input = { nombre: string; correo: string; telefono: string; interes: string; mensaje: string; fuente: Fuente; asignado_a?: string | null }
 export type Lead = Input & { id: number; creado_en: string; actualizado_en: string; estado: Estado; asignado_a: string | null }
-export type Interaction = { id: number; lead: number; tipo: Tipo; nota: string; fecha: string; registrada_por: string | null }
+export type Interaction = { id: number; lead: number; tipo: Tipo | 'cambio_estado'; nota: string; fecha: string; registrada_por: string | null }
 type Filters = { q: string; estado: string; fuente: string }
 type Metrics = { total: number; por_estado: Record<string, number>; por_fuente: Record<string, number>; tasa_conversion: number }
 export const siguientesEstados: Record<Estado, readonly Estado[]> = {
-  nuevo: ['contactado'],
-  contactado: ['cotizado'],
+  nuevo: ['contactado', 'perdido'],
+  contactado: ['cotizado', 'perdido'],
   cotizado: ['ganado', 'perdido'],
   ganado: [],
   perdido: [],
@@ -87,7 +87,17 @@ function demoUser() {
 }
 function visibleLeads() {
   const user = demoUser()
-  return user.rol === 'administrador' ? leads() : leads().filter(lead => lead.asignado_a === user.username)
+  return user.rol === 'administrador' ? leads() : leads().filter(lead => lead.asignado_a === user.username || lead.asignado_a === null)
+}
+export function canFollowUp(lead: Lead, user = getSession()?.usuario) {
+  return !!user && (user.rol === 'administrador' || lead.asignado_a === user.username)
+}
+type InteractionInput = Pick<Interaction, 'tipo' | 'nota' | 'fecha'>
+function saveDemoInteraction(id: number, input: InteractionInput) {
+  const items = log()
+  const item = {...input, lead: id, id: Math.max(0,...items.map(x=>x.id))+1, registrada_por: demoUser().username}
+  localStorage.setItem('crm-log-v1', JSON.stringify([...items, item]))
+  return item
 }
 async function find(id: number) {
   if (!demo) return request<Lead>(path(id))
@@ -115,24 +125,26 @@ export const api = {
     const now = new Date().toISOString()
     const user = demoUser()
     const assignee = input.asignado_a === undefined ? prior?.asignado_a ?? null : input.asignado_a
-    if (user.rol === 'vendedor' && input.asignado_a !== undefined && assignee !== user.username) {
-      throw new Error('Solo podés asignarte tus propios leads.')
+    if (user.rol === 'vendedor' && input.asignado_a !== undefined && (assignee !== user.username || (prior && prior.asignado_a !== user.username))) {
+      throw new Error('No tenés permiso para cambiar la asignación del lead.')
     }
     if (user.rol === 'administrador' && assignee !== null && assignee !== 'vendedor' && assignee !== prior?.asignado_a) {
       throw new Error('No se encontró el usuario vendedor.')
     }
     const item: Lead = { ...input, id: id ?? Math.max(0, ...all.map(x => x.id))+1, estado: prior?.estado ?? 'nuevo',
-      creado_en: prior?.creado_en ?? now, actualizado_en: now, asignado_a: user.rol === 'vendedor' ? user.username : assignee }
+      creado_en: prior?.creado_en ?? now, actualizado_en: now, asignado_a: user.rol === 'vendedor' && !prior ? user.username : assignee }
     storeLeads(prior ? all.map(x => x.id === id ? item : x) : [item, ...all])
     return item
   },
   async status(id: number, estado: Estado) {
     if (!demo) return request<Lead>(path(id)+'estado/', 'PATCH', {estado})
     const lead = await find(id)
+    if (!canFollowUp(lead)) throw new Error('Esta acción requiere un lead asignado a tu cuenta.')
     if (lead.estado === estado) return lead
     if (!siguientesEstados[lead.estado].includes(estado)) throw new Error('El cambio de estado no está permitido.')
     const item = { ...lead, estado, actualizado_en: new Date().toISOString() }
     storeLeads(leads().map(x => x.id === id ? item : x))
+    saveDemoInteraction(id, {tipo: 'cambio_estado', nota: `De ${lead.estado} a ${estado}.`, fecha: item.actualizado_en})
     return item
   },
   async interactions(id: number) {
@@ -140,18 +152,15 @@ export const api = {
     await find(id)
     return log().filter(item => item.lead === id).sort((a,b) => b.fecha.localeCompare(a.fecha) || b.id-a.id)
   },
-  async add(id: number, input: Pick<Interaction,'tipo'|'nota'|'fecha'>) {
+  async add(id: number, input: Omit<InteractionInput, 'tipo'> & { tipo: Tipo }) {
     if (!demo) return request<Interaction>(path(id)+'interacciones/', 'POST', input)
-    await find(id)
-    const items = log()
-    const item = {...input, lead: id, id: Math.max(0,...items.map(x=>x.id))+1, registrada_por: getSession()?.usuario.username ?? null}
-    localStorage.setItem('crm-log-v1',JSON.stringify([...items,item]))
-    return item
+    if (!canFollowUp(await find(id))) throw new Error('Esta acción requiere un lead asignado a tu cuenta.')
+    return saveDemoInteraction(id, input)
   },
   async metrics(): Promise<Metrics> {
     if (!demo) return request('/metricas/')
-    if (demoUser().rol !== 'administrador') throw new Error('Las métricas están reservadas para administradores.')
-    const all = leads()
+    const user = demoUser()
+    const all = user.rol === 'administrador' ? leads() : leads().filter(lead => lead.asignado_a === user.username)
     const count = (keys: readonly string[], field: 'estado'|'fuente') => Object.fromEntries(keys.map(key => [key,all.filter(x=>x[field]===key).length]))
     const por_estado = count(estados,'estado')
     return {total:all.length,por_estado,por_fuente:count(fuentes,'fuente'),tasa_conversion: all.length ? Math.round(10000*por_estado.ganado/all.length)/100 : 0}

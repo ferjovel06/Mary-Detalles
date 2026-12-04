@@ -43,6 +43,7 @@ credentials/
 *.postman_environment.json
 *.postman_globals.json
 .postman/
+postman/
 
 # React y Vite
 node_modules/

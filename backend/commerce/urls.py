@@ -1,19 +1,33 @@
 from django.urls import path
 
-from .accounts import CuentaDetailView, CuentasView
-from .branches import SucursalesPublicasView
-from .catalog import (
+from commerce.views.accounts import CuentaDetailView, CuentasView
+from commerce.views.branches import AdminBranchDetail, AdminBranchList, SucursalesPublicasView
+from commerce.views.catalog import (
     PublicProductDetailView,
     PublicProductListView,
     StaffProductDetailView,
     StaffProductListView,
     StaffProductPhotoView,
 )
-from .categories import AdminCategoryDetail, AdminCategoryList, PublicCategoryList
-from .customers import CustomerLoginView, CustomerProfileView, CustomerQuoteList, CustomerSignupView
-from .images import catalog_photo
-from .prices import HistorialCatalogoView, ResolverSolicitudPrecioView, SolicitudesPrecioView
-from .quotes import PublicQuoteCreate, QuoteDetail, QuoteList, QuoteObservationListCreate
+from commerce.views.categories import AdminCategoryDetail, AdminCategoryList, PublicCategoryList
+from commerce.views.customers import (
+    CustomerLoginView,
+    CustomerProfileView,
+    CustomerQuoteList,
+    CustomerSignupView,
+)
+from commerce.views.images import catalog_photo
+from commerce.views.prices import (
+    HistorialCatalogoView,
+    ResolverSolicitudPrecioView,
+    SolicitudesPrecioView,
+)
+from commerce.views.quotes import (
+    PublicQuoteCreate,
+    QuoteDetail,
+    QuoteList,
+    QuoteObservationListCreate,
+)
 
 urlpatterns = [
     path("sucursales/", SucursalesPublicasView.as_view(), name="sucursales-publicas"),
@@ -27,6 +41,8 @@ urlpatterns = [
     path("clientes/perfil/", CustomerProfileView.as_view(), name="cliente-perfil"),
     path("clientes/cotizaciones/", CustomerQuoteList.as_view(), name="cliente-cotizaciones"),
     path("gestion/productos/", StaffProductListView.as_view(), name="gestion-productos"),
+    path("gestion/sucursales/", AdminBranchList.as_view(), name="gestion-sucursales"),
+    path("gestion/sucursales/<int:pk>/", AdminBranchDetail.as_view(), name="gestion-sucursal"),
     path("gestion/categorias/", AdminCategoryList.as_view(), name="gestion-categorias"),
     path("gestion/categorias/<int:pk>/", AdminCategoryDetail.as_view(), name="gestion-categoria"),
     path("gestion/productos/<int:pk>/", StaffProductDetailView.as_view(), name="gestion-producto"),

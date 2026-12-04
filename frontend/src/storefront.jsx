@@ -2,12 +2,8 @@ import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
 import CustomerPortal from './customer-portal'
 
-// Imágenes de Banners / Hero y Secciones
-import imgHeroPrincipal from './assets/productos/Regalos personalizados · fotografía.svg'
-import imgHeroCatalogo from './assets/productos/Regalos personalizados · fotografía.png'
-import imgHeroCategorias from './assets/productos/Regalo personalizado · Fotografía.png'
-import imgHeroPromociones from './assets/productos/Empaque rosa.png'
-import imgHeroCotizar from './assets/productos/Tarjeta personalizada.png'
+import { storefrontArt } from './storefront-art'
+import './storefront.css'
 
 const root = '#/tienda'
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
@@ -46,19 +42,20 @@ function Footer({ branches }) {
           : <a href={link('/sucursales')}>Sucursales</a>}</p></div>
       <div><strong>Personal</strong><p><a href="#/gestion">Gestión comercial</a><a href="#/leads">CRM</a></p></div>
     </div>
-    <div className="md-footer-bottom">© {new Date().getFullYear()} Mary Detalles.</div>
+    <div className="md-footer-bottom"><span>© {new Date().getFullYear()} Mary Detalles.</span>
+      <span>Cada detalle cuenta. Cada regalo es especial.</span></div>
   </div></footer>
 }
 
 function Hero({ title, subtitle, eyebrow, photo, large, children }) {
-  return <section className={'md-hero' + (large ? ' md-hero-large' : '')}>
+  return <section className={'md-hero' + (large ? ' md-hero-large' : '') + (photo ? ' md-hero-with-art' : '')}>
     <div className="md-hero-copy">
       {eyebrow && <p className="md-eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
       <p>{subtitle}</p>
       {children}
     </div>
-    <div className="md-hero-art" aria-hidden="true">{photo && <img src={photoSource(photo)} alt="" />}</div>
+    {photo && <div className="md-hero-art"><img src={photoSource(photo)} alt="" /></div>}
   </section>
 }
 
@@ -96,7 +93,7 @@ function Feedback({ resource, empty, children }) {
 }
 
 function Products({ items }) {
-  return <div className="md-products">{items.map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}</div>
+  return <div className="md-products">{items.map(product => <ProductCard key={product.id} product={product} />)}</div>
 }
 
 function Home() {
@@ -104,17 +101,20 @@ function Home() {
   const categories = useResource('categorias/')
   const products = rows(featured.data).slice(0, 4)
   return <>
-    <Hero large photo={imgHeroPrincipal} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
+    <Hero large photo={storefrontArt.home} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
       subtitle="Bienvenida a Mary Detalles. Encuentra regalos únicos y arreglos personalizados para quienes más quieres.">
       <div className="md-actions">
         <a className="md-button" href={link('/catalogo')}>Ver catálogo</a>
         <a className="md-button md-outline" href={link('/cotizar')}>Solicitar cotización</a>
       </div>
     </Hero>
-    <section className="md-section">
+    <section className="md-section md-featured">
       <div className="md-section-heading"><div><h2>Productos destacados</h2><p>Pequeños detalles. Grandes sonrisas.</p></div>
         <a href={link('/catalogo')}>Ver todo el catálogo →</a></div>
-      {featured.loading ? <p className="md-feedback" role="status">Cargando…</p> : <Products items={products} />}
+      <Feedback resource={featured} empty={!products.length && 'Aún no hay productos destacados.'}>
+        <Products items={products} />
+        <p className="md-small md-price-note">Precios orientativos en córdobas. El valor final depende de la personalización.</p>
+      </Feedback>
     </section>
     {rows(categories.data).length > 0 && <section className="md-section md-categories-strip">
       <h2>Un detalle para cada ocasión</h2>
@@ -154,7 +154,7 @@ function Catalog({ search, branches }) {
   }
 
   return <>
-    <Hero photo={imgHeroCatalogo} title="Nuestro catálogo" subtitle="Encuentra el detalle perfecto para cada ocasión" />
+    <Hero photo={storefrontArt.catalog} title="Nuestro catálogo" subtitle="Encuentra el detalle perfecto para cada ocasión" />
     <div className="md-catalog md-section">
       <form className="md-filters md-card" id="catalog-filters" onSubmit={filter}>
         <h2>Filtrar por</h2>
@@ -208,7 +208,7 @@ function Categories() {
   const categories = useResource('categorias/')
   const items = rows(products.data)
   return <>
-    <Hero photo={imgHeroCategorias} title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
+    <Hero title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
     <section className="md-section"><h2>Nuestras categorías</h2>
       <Feedback resource={categories} empty={!rows(categories.data).length && 'Todavía no hay categorías publicadas.'}>
         <div className="md-category-grid">{rows(categories.data).map(category => <article className="md-category-card md-card" key={category.id}>
@@ -292,7 +292,7 @@ function Promotions() {
   const featured = useResource('productos/?destacado=true')
   const products = rows(featured.data)
   return <>
-    <Hero photo={imgHeroPromociones} eyebrow="Selección de temporada" title="Detalles que sorprenden"
+    <Hero eyebrow="Selección de temporada" title="Detalles que sorprenden"
       subtitle="Descubre los regalos destacados de Mary Detalles." />
     <section className="md-section"><h2>Destacados de temporada</h2>
       {featured.loading ? <p className="md-feedback" role="status">Cargando…</p> : <Products items={products} />}
@@ -440,11 +440,11 @@ function Quote({ resource, search, customer }) {
   const branches = rows(resource.data)
   const items = rows(products.data)
   const selected = items.find(item => String(item.id) === filters.producto)
-  const quotePhoto = selected?.fotos?.[0] || imgHeroCotizar
+  const quotePhoto = selected?.fotos?.[0]
   return <>
-    <Hero photo={imgHeroCotizar} title="Solicita tu cotización" subtitle="Cuéntanos qué detalle necesitas y prepararemos una propuesta personalizada para ti." />
+    <Hero photo={storefrontArt.quote} title="Solicita tu cotización" subtitle="Cuéntanos qué detalle necesitas y prepararemos una propuesta personalizada para ti." />
     <div className="md-section md-quote">
-      <aside><Photo key={quotePhoto} url={quotePhoto} alt={selected?.nombre || 'Cotización personalizada'} />
+      <aside>{quotePhoto && <Photo key={quotePhoto} url={quotePhoto} alt={selected.nombre} />}
         <div className="md-personalize"><h2>¿Por qué cotizar con nosotros?</h2>
           <ul><li>Diseños personalizados</li><li>Atención personalizada</li><li>Entrega en sucursal</li><li>Opciones para cada ocasión</li></ul>
         </div>
@@ -488,7 +488,7 @@ export default function Storefront({ path, search }) {
   else if (!page) content = <Home />
   else content = <section className="md-section"><h1>Página no disponible</h1><a href={root}>Volver al inicio</a></section>
 
-  return <div className="md">
+  return <div className="md md-storefront">
     <Header page={product ? '/catalogo' : branch ? '/sucursales' : page} customer={customer} />
     <main className="md-container md-main">{content}</main>
     <Footer branches={rows(branches.data)} />

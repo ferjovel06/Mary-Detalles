@@ -72,6 +72,14 @@ La integración de DRF, Supabase y Swagger está pendiente. Actualmente el repos
 
 Se requiere **uv** y **Node.js 22.12 o superior** con npm. Los comandos están preparados para **Windows con PowerShell**, comenzando desde la raíz del repositorio.
 
+### Docker Compose
+
+Desde la raíz, configurá `POSTGRES_PASSWORD` y `DJANGO_SECRET_KEY` en `.env` a partir de `.env.example` y ejecutá:
+
+    docker compose up --build -d
+
+El frontend abre en <http://localhost:5173/>. Nginx sirve la compilación de Vite y reenvía las solicitudes a `/api/` al servicio Django. El backend también está disponible en <http://127.0.0.1:8000/> y Swagger en <http://localhost:5173/api/docs/>.
+
 ### 1. Iniciar el backend
 
 Preparar el entorno e instalar la dependencia actual del backend la primera vez.
