@@ -318,7 +318,8 @@ function Branches({ resource, slug, contact }) {
   const branches = rows(resource.data)
   const branch = branches.find(item => item.slug === slug)
   if (slug && branch) {
-    const map = /^https?:///i.test(branch.mapa_url) ? branch.mapa_url : ''
+    const parsed = URL.canParse(branch.mapa_url) ? new URL(branch.mapa_url) : null
+    const map = parsed && ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : ''
     const embed = embeddedMap(map)
     return <>
       <Hero title={'Nuestra sucursal en ' + branch.nombre}
