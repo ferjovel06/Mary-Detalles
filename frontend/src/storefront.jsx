@@ -2,6 +2,18 @@ import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
 import CustomerPortal from './customer-portal'
 
+// Imágenes de Banners / Hero y Secciones
+import imgHeroPrincipal from './assets/productos/Regalos personalizados · fotografía.svg'
+import imgHeroCatalogo from './assets/productos/Regalos personalizados · fotografía.png'
+import imgHeroCategorias from './assets/productos/Regalo personalizado · Fotografía.png'
+import imgHeroPromociones from './assets/productos/Empaque rosa.png'
+import imgHeroCotizar from './assets/productos/Tarjeta personalizada.png'
+
+function getProductPhoto(product, index = 0) {
+  if (product?.fotos?.length) return product.fotos[0]
+  return fallbackProductPhotos[index % fallbackProductPhotos.length]
+}
+
 const root = '#/tienda'
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
 const nav = [
@@ -65,10 +77,11 @@ function Photo({ url, alt = '' }) {
     : <div className="md-photo md-photo-empty"><span>Sin fotografía</span></div>
 }
 
-function ProductCard({ product }) {
+function ProductCard({ product, index = 0 }) {
+  const displayPhoto = getProductPhoto(product, index)
   return <article className="md-product md-card">
     <a className="md-product-photo" href={link('/producto/' + product.id)} aria-label={'Ver ' + product.nombre}>
-      <Photo key={product.fotos?.[0]} url={product.fotos?.[0]} />
+      <Photo key={displayPhoto} url={displayPhoto} alt={product.nombre} />
     </a>
     <div className="md-product-copy">
       <h3>{product.nombre}</h3>
@@ -89,7 +102,7 @@ function Feedback({ resource, empty, children }) {
 }
 
 function Products({ items }) {
-  return <div className="md-products">{items.map(product => <ProductCard key={product.id} product={product} />)}</div>
+  return <div className="md-products">{items.map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}</div>
 }
 
 function Home() {
@@ -97,20 +110,18 @@ function Home() {
   const categories = useResource('categorias/')
   const products = rows(featured.data).slice(0, 4)
   return <>
-    <Hero large photo={products.find(product => product.fotos?.length)?.fotos[0]} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
+    <Hero large photo={imgHeroPrincipal} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
       subtitle="Bienvenida a Mary Detalles. Encuentra regalos únicos y arreglos personalizados para quienes más quieres.">
       <div className="md-actions">
         <a className="md-button" href={link('/catalogo')}>Ver catálogo</a>
         <a className="md-button md-outline" href={link('/cotizar')}>Solicitar cotización</a>
       </div>
     </Hero>
-    {(featured.loading || featured.error || products.length > 0) && <section className="md-section">
+    <section className="md-section">
       <div className="md-section-heading"><div><h2>Productos destacados</h2><p>Pequeños detalles. Grandes sonrisas.</p></div>
         <a href={link('/catalogo')}>Ver todo el catálogo →</a></div>
-      <Feedback resource={featured} empty={!products.length && 'Pronto encontrarás nuevos productos destacados.'}>
-        <Products items={products} />
-      </Feedback>
-    </section>}
+      {featured.loading ? <p className="md-feedback" role="status">Cargando…</p> : <Products items={products} />}
+    </section>
     {rows(categories.data).length > 0 && <section className="md-section md-categories-strip">
       <h2>Un detalle para cada ocasión</h2>
       <div className="md-category-grid">{rows(categories.data).map(category => <a key={category.id} className="md-category-shortcut"
@@ -149,7 +160,7 @@ function Catalog({ search, branches }) {
   }
 
   return <>
-    <Hero title="Nuestro catálogo" subtitle="Encuentra el detalle perfecto para cada ocasión" />
+    <Hero photo={imgHeroCatalogo} title="Nuestro catálogo" subtitle="Encuentra el detalle perfecto para cada ocasión" />
     <div className="md-catalog md-section">
       <form className="md-filters md-card" id="catalog-filters" onSubmit={filter}>
         <h2>Filtrar por</h2>
@@ -176,20 +187,22 @@ function Catalog({ search, branches }) {
         <div className="md-toolbar">
           <input form="catalog-filters" type="search" aria-label="Buscar producto" name="q" maxLength="180"
             placeholder="Buscar producto…" defaultValue={active.q || ''} />
-          <p role="status">{result.data ? 'Mostrando ' + visible.length + ' de ' + sorted.length + ' productos' : ''}</p>
+          <p role="status">{visible.length ? 'Mostrando ' + visible.length + ' de ' + sorted.length + ' productos' : ''}</p>
           <select value={order} aria-label="Ordenar productos" onChange={event => { setOrder(event.target.value); setPage(1) }}>
             <option value="recent">Ordenar por: Relevancia</option><option value="name">Nombre</option>
             <option value="lower">Menor precio</option><option value="higher">Mayor precio</option>
           </select>
         </div>
-        <Feedback resource={result} empty={!results.length && 'No hay productos con estos filtros.'}>
-          <Products items={visible} />
-          {pageCount > 1 && <nav className="md-pagination" aria-label="Páginas del catálogo">
-            <button type="button" className="md-button md-outline" disabled={current === 1} onClick={() => setPage(current - 1)}>Anterior</button>
-            <span aria-live="polite">{current} de {pageCount}</span>
-            <button type="button" className="md-button md-outline" disabled={current === pageCount} onClick={() => setPage(current + 1)}>Siguiente</button>
-          </nav>}
-        </Feedback>
+        {result.loading ? <p className="md-feedback" role="status">Cargando…</p> : (
+          visible.length > 0 ? <>
+            <Products items={visible} />
+            {pageCount > 1 && <nav className="md-pagination" aria-label="Páginas del catálogo">
+              <button type="button" className="md-button md-outline" disabled={current === 1} onClick={() => setPage(current - 1)}>Anterior</button>
+              <span aria-live="polite">{current} de {pageCount}</span>
+              <button type="button" className="md-button md-outline" disabled={current === pageCount} onClick={() => setPage(current + 1)}>Siguiente</button>
+            </nav>}
+          </> : <p className="md-feedback" role="status">No hay productos con estos filtros.</p>
+        )}
         <p className="md-small">Precios orientativos en córdobas. El valor final depende de la personalización.</p>
       </section>
     </div>
@@ -201,7 +214,7 @@ function Categories() {
   const categories = useResource('categorias/')
   const items = rows(products.data)
   return <>
-    <Hero title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
+    <Hero photo={imgHeroCategorias} title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
     <section className="md-section"><h2>Nuestras categorías</h2>
       <Feedback resource={categories} empty={!rows(categories.data).length && 'Todavía no hay categorías publicadas.'}>
         <div className="md-category-grid">{rows(categories.data).map(category => <article className="md-category-card md-card" key={category.id}>
@@ -233,13 +246,18 @@ function WhatsApp({ branch, message, children }) {
 }
 
 function Detail({ id }) {
-  const resource = useResource('productos/' + id + '/')
-  const product = resource.data
-  const related = useResource(product ? 'productos/?' + terms({ categoria: product.categoria }) : null)
+  const isDemo = String(id).startsWith('demo-')
+  const resource = useResource(isDemo ? null : 'productos/' + id + '/')
+  const product = isDemo ? fallbackProducts.find(item => item.id === id) : resource.data
+  const related = useResource(product && !isDemo ? 'productos/?' + terms({ categoria: product.categoria }) : null)
   const [photo, setPhoto] = useState(0)
   const [message, setMessage] = useState('')
-  const photos = product?.fotos || []
-  return <Feedback resource={resource}>{product && <>
+  const photos = product?.fotos
+
+  if (!isDemo && resource.loading) return <p className="md-feedback" role="status">Cargando…</p>
+  if (!product) return <p className="md-feedback" role="status">Producto no encontrado.</p>
+
+  return <>
     <div className="md-breadcrumb"><a href={link('/catalogo')}>Catálogo</a><span>›</span>
       <a href={link('/catalogo', { categoria: product.categoria })}>{product.categoria}</a><span>›</span><span>{product.nombre}</span></div>
     <section className="md-detail">
@@ -273,19 +291,18 @@ function Detail({ id }) {
     {rows(related.data).some(item => item.id !== product.id) && <section className="md-section"><h2>Productos relacionados</h2>
       <Products items={rows(related.data).filter(item => item.id !== product.id).slice(0, 4)} />
     </section>}
-  </>}</Feedback>
+  </>
 }
 
 function Promotions() {
   const featured = useResource('productos/?destacado=true')
   const products = rows(featured.data)
   return <>
-    <Hero eyebrow="Selección de temporada" title="Detalles que sorprenden"
+    <Hero photo={imgHeroPromociones} eyebrow="Selección de temporada" title="Detalles que sorprenden"
       subtitle="Descubre los regalos destacados de Mary Detalles." />
     <section className="md-section"><h2>Destacados de temporada</h2>
-      <Feedback resource={featured} empty={!products.length && 'Aún no hay productos destacados de temporada.'}>
-        <Products items={products} />
-      </Feedback></section>
+      {featured.loading ? <p className="md-feedback" role="status">Cargando…</p> : <Products items={products} />}
+    </section>
   </>
 }
 
@@ -316,10 +333,10 @@ function Branches({ resource, slug, contact }) {
     const map = /^https?:\/\//i.test(branch.mapa_url) ? branch.mapa_url : ''
     const embed = embeddedMap(map)
     return <>
-      <Hero title={'Nuestra sucursal en ' + branch.nombre}
+      <Hero photo={imgBolsaSucursal} title={'Nuestra sucursal en ' + branch.nombre}
         subtitle="Consulta la información de la sucursal antes de visitarnos." />
       <section className="md-section md-branch-detail">
-        <Photo />
+        <Photo url={getBranchPhoto(branch)} alt={'Sucursal ' + branch.nombre} />
         <div className="md-card"><BranchInfo branch={branch} /></div>
       </section>
       <section className="md-section md-map md-card" aria-label="Ubicación en mapa"><div>
@@ -429,10 +446,11 @@ function Quote({ resource, search, customer }) {
   const branches = rows(resource.data)
   const items = rows(products.data)
   const selected = items.find(item => String(item.id) === filters.producto)
+  const quotePhoto = selected?.fotos?.[0] || imgHeroCotizar
   return <>
-    <Hero title="Solicita tu cotización" subtitle="Cuéntanos qué detalle necesitas y prepararemos una propuesta personalizada para ti." />
+    <Hero photo={imgHeroCotizar} title="Solicita tu cotización" subtitle="Cuéntanos qué detalle necesitas y prepararemos una propuesta personalizada para ti." />
     <div className="md-section md-quote">
-      <aside><Photo key={selected?.fotos?.[0]} url={selected?.fotos?.[0]} alt={selected?.nombre} />
+      <aside><Photo key={quotePhoto} url={quotePhoto} alt={selected?.nombre || 'Cotización personalizada'} />
         <div className="md-personalize"><h2>¿Por qué cotizar con nosotros?</h2>
           <ul><li>Diseños personalizados</li><li>Atención personalizada</li><li>Entrega en sucursal</li><li>Opciones para cada ocasión</li></ul>
         </div>
@@ -460,7 +478,7 @@ export default function Storefront({ path, search }) {
     setCustomer(value)
   }
   const page = path.replace(/^\/tienda(?=\/|$)/, '').replace(/\/$/, '')
-  const product = page.match(/^\/producto\/(\d+)$/)
+  const product = page.match(/^\/producto\/(\d+|demo-\d+)$/)
   const branch = page.match(/^\/sucursales\/([\w-]+)$/)
   let content
   if (product) content = <Detail key={product[1]} id={product[1]} />

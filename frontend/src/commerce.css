@@ -76,17 +76,20 @@ body { margin: 0; }
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: 170px;
+  max-width: 1360px;
+  width: 100%;
+  margin-inline: auto;
+  min-height: 312px;
   overflow: hidden;
   border-radius: .9rem;
   background: linear-gradient(110deg, #f9e0ec, #f3eaf9 74%, #e7d0ef);
 }
-.md-hero-large { min-height: 324px; }
+.md-hero-large { min-height: 312px; }
 .md-hero-copy { z-index: 1; width: min(720px, 67%); padding: clamp(1.3rem, 4vw, 2.75rem); }
 .md-hero-copy p { max-width: 42ch; color: #54345d; }
 .md-hero-copy .md-eyebrow { color: var(--md-violet-dark); font-weight: 700; margin-bottom: .65rem; }
-.md-hero-art { position: absolute; inset: 0 0 0 50%; overflow: hidden; }
-.md-hero-art img { width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(to right, transparent, #000 40%); }
+.md-hero-art { position: absolute; inset: 0 0 0 42%; overflow: hidden; }
+.md-hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: right center; mask-image: linear-gradient(to right, transparent, #000 12%); }
 .md-section { margin-top: clamp(1.65rem, 4vw, 3rem); }
 .md-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .md-section-heading h1, .md-section-heading h2 { margin-bottom: .3rem; }
