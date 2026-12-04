@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { getStaffSession, staffSession } from './api'
 import StaffCategories from './staff-categories'
 import StaffBranches from './staff-branches'
-import { browse, login, manage, photoSource, rows, useResource } from './commerce-api'
+import ProductGallery from './product-gallery'
+import { browse, login, manage, rows, useResource } from './commerce-api'
 
 const base = '#/gestion'
 const status = { pendiente: 'Pendiente', en_atencion: 'En atención', finalizada: 'Finalizada', aprobada: 'Aprobada', rechazada: 'Rechazada' }
@@ -105,13 +106,14 @@ function BranchSelect({ branches, current, required, value, onChange }) {
 
 function ProductForm({ product, branches, categories, admin }) {
   const [saved, setSaved] = useState(product)
+  const [photos, setPhotos] = useState(product?.fotos ?? [])
+  const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   async function submit(event) {
     event.preventDefault()
     const fields = Object.fromEntries(new FormData(event.currentTarget))
-    const changedPhotos = fields.fotos.split('\n').map(text => text.trim()).filter(Boolean)
     const previousPhotos = saved?.fotos ?? []
     const data = {
       nombre: fields.nombre.trim(), descripcion: fields.descripcion.trim(),
@@ -119,7 +121,7 @@ function ProductForm({ product, branches, categories, admin }) {
       destacado: fields.destacado === 'on', activo: fields.activo === 'on',
     }
     if (!saved || fields.categoria !== saved.categoria) data.categoria = fields.categoria
-    if (changedPhotos.join('\n') !== previousPhotos.join('\n')) data.fotos = changedPhotos
+    if (photos.join('\n') !== previousPhotos.join('\n')) data.fotos = photos
     const existingPrice = saved?.precio_orientativo ?? null
     const proposedPrice = fields.precio_orientativo || null
     const priceChanged = proposedPrice === null || existingPrice === null
@@ -131,21 +133,37 @@ function ProductForm({ product, branches, categories, admin }) {
     setBusy(true)
     setNote('')
     setError('')
+    let result
+    let currentFile
     try {
-      const result = await manage('productos/' + (saved ? saved.id + '/' : ''), { method: saved ? 'PATCH' : 'POST', data })
-      if (!saved) {
+      result = await manage('productos/' + (saved ? saved.id + '/' : ''), { method: saved ? 'PATCH' : 'POST', data })
+      setSaved(result)
+      setPhotos(result.fotos)
+      for (const [index, pending] of files.entries()) {
+        currentFile = pending.file
+        const upload = new FormData()
+        upload.set('foto', currentFile)
+        result = await manage('productos/' + result.id + '/fotos/', { method: 'POST', data: upload })
+        setSaved(result)
+        setPhotos(result.fotos)
+        setFiles(files.slice(index + 1))
+      }
+      if (!product) {
         window.location.hash = base + '/productos/' + result.id
       } else {
-        setSaved(result)
         setNote(priceChanged && !admin ? 'Cambios guardados. El precio propuesto se envió para aprobación.' : 'Producto actualizado.')
       }
     } catch (problem) {
-      setError(problem.message)
+      const pending = result && currentFile
+      setError(pending
+        ? 'El producto se guardó. No se pudo adjuntar ' + currentFile.name + '. ' + problem.message + ' Volvé a guardar para reintentar.'
+        : problem.message)
+      if (pending && priceChanged && !admin) setNote('El precio propuesto se envió para aprobación.')
     } finally {
       setBusy(false)
     }
   }
-  return <><form className="md-card md-form" onSubmit={submit}>
+  return <form className="md-card md-form" onSubmit={submit}>
     <div className="md-form-grid">
       <label>Nombre<input name="nombre" required maxLength={180} defaultValue={saved?.nombre} /></label>
       {admin && <BranchSelect branches={branches} current={saved?.sucursal?.id} required />}
@@ -159,7 +177,7 @@ function ProductForm({ product, branches, categories, admin }) {
       <label>Ocasión<input name="ocasion" required maxLength={100} defaultValue={saved?.ocasion} /></label>
       <label className="md-wide">Descripción<textarea name="descripcion" required defaultValue={saved?.descripcion} /></label>
       <label className="md-wide">Personalización<textarea name="personalizacion" defaultValue={saved?.personalizacion} /></label>
-      <label className="md-wide">Enlaces de fotos, uno por línea<textarea key={saved?.fotos?.join('\n')} name="fotos" defaultValue={saved?.fotos?.join('\n')} /></label>
+      <ProductGallery photos={photos} files={files} onPhotos={setPhotos} onFiles={setFiles} busy={busy} />
       <label>{saved && !admin ? 'Proponer precio orientativo (C$)' : 'Precio orientativo (C$)'}
         <input key={String(saved?.precio_orientativo) + note} name="precio_orientativo" type="number" min="0" max="9999999999.99" step="0.01" defaultValue={saved?.precio_orientativo ?? ''} />
       </label>
@@ -171,49 +189,6 @@ function ProductForm({ product, branches, categories, admin }) {
     <div className="md-actions"><button className="md-button" disabled={busy}>{busy ? 'Guardando…' : 'Guardar producto'}</button>
       <a className="md-button md-outline" href={base + '/productos'}>Volver</a></div>
   </form>
-  {saved ? <ProductPhotos product={saved} onUpload={setSaved} /> : <p className="md-small md-section">Guardá el producto para adjuntar fotos.</p>}</>
-}
-
-function ProductPhotos({ product, onUpload }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [note, setNote] = useState('')
-
-  async function submit(event) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const photo = data.get('foto')
-    setError('')
-    setNote('')
-    if (!(photo instanceof File) || !/\.(jpe?g|png|webp)$/i.test(photo.name) || !photo.size || photo.size > 5 * 1024 * 1024) {
-      setError('Seleccioná una imagen PNG, JPEG o WebP de hasta 5 MB.')
-      return
-    }
-    setBusy(true)
-    try {
-      const result = await manage('productos/' + product.id + '/fotos/', { method: 'POST', data })
-      onUpload(result)
-      form.reset()
-      setNote('Foto adjuntada.')
-    } catch (problem) {
-      setError(problem.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return <section className="md-card md-form md-section">
-    <h2>Fotos del producto</h2>
-    {Boolean(product.fotos?.length) && <ul className="md-uploaded-photos">
-      {product.fotos.map((url, index) => <li key={index}><img src={photoSource(url)} alt={'Foto ' + (index + 1) + ' de ' + product.nombre} /></li>)}
-    </ul>}
-    <form onSubmit={submit}>
-      <label>Adjuntar una foto<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required /></label>
-      <Message error={error} note={note} />
-      <div className="md-actions"><button className="md-button md-outline" disabled={busy}>{busy ? 'Adjuntando.' : 'Adjuntar foto'}</button></div>
-    </form>
-  </section>
 }
 
 function ProductEditor({ id, admin }) {
@@ -223,7 +198,7 @@ function ProductEditor({ id, admin }) {
   return <>
     <Heading title={id ? 'Editar producto' : 'Nuevo producto'} back="/productos" />
     <Results resource={product}><Results resource={branches}><Results resource={categories}>
-      <ProductForm admin={admin} branches={rows(branches.data)} categories={rows(categories.data)} product={product.data} />
+      <ProductForm key={id ?? 'nuevo'} admin={admin} branches={rows(branches.data)} categories={rows(categories.data)} product={product.data} />
     </Results></Results></Results>
   </>
 }
