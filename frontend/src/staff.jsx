@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getStaffSession, staffSession } from './api'
 import StaffCategories from './staff-categories'
+import StaffBranches from './staff-branches'
 import { browse, login, manage, photoSource, rows, useResource } from './commerce-api'
 
 const base = '#/gestion'
@@ -499,6 +500,7 @@ function History() {
 
 const sections = [
   ['productos', 'Productos'], ['cotizaciones', 'Cotizaciones'], ['categorias', 'Categorías'],
+  ['sucursales', 'Sucursales'],
   ['cuentas', 'Cuentas'], ['precios', 'Precios'], ['historial', 'Historial'],
 ]
 
@@ -510,6 +512,7 @@ function StaffContent({ path, admin, user }) {
   if (section === 'cotizaciones' && validId) return <QuoteDetail id={id} />
   if (section === 'cotizaciones' && !id) return <Quotes admin={admin} />
   if (admin && section === 'categorias' && (!id || validId)) return <StaffCategories key={id} id={id} />
+  if (admin && section === 'sucursales' && (!id || validId)) return <StaffBranches id={id} />
   if (admin && section === 'cuentas' && (validId || id === 'nueva')) return <AccountEditor id={validId ? id : null} user={user} />
   if (admin && section === 'cuentas' && !id) return <Accounts />
   if (admin && section === 'precios' && !id) return <Prices />

@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
 
-from .branches import PerfilSucursal, Sucursal
+from commerce.models.branches import PerfilSucursal, Sucursal
 
 
 User = get_user_model()

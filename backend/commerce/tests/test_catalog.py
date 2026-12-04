@@ -9,10 +9,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .branches import PerfilSucursal, Sucursal
-from .catalog import Producto
-from .categories import Categoria
-from .prices import CambioCatalogo, SolicitudPrecio
+from commerce.models.branches import PerfilSucursal, Sucursal
+from commerce.models.catalog import Producto
+from commerce.models.categories import Categoria
+from commerce.models.prices import CambioCatalogo, SolicitudPrecio
 
 
 PUBLIC_PRODUCTS = "/api/comercio/productos/"
@@ -238,7 +238,7 @@ class CatalogTests(APITestCase):
                 )
                 self.assertEqual(result.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn("foto", result.data)
-        with patch("commerce.images.MAX_PHOTO_SIZE", 20):
+        with patch("commerce.services.images.MAX_PHOTO_SIZE", 20):
             result = self.client.post(
                 own, {"foto": SimpleUploadedFile("regalo.png", PNG, "image/png")},
                 format="multipart",

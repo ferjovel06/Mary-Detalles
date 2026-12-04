@@ -3,12 +3,12 @@ from django.contrib.auth.models import Group
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from crm.models import Lead
+from crm.models.leads import Lead
 
-from .branches import PerfilSucursal, Sucursal
-from .catalog import Producto
-from .categories import Categoria
-from .quotes import ObservacionSolicitud, SolicitudCotizacion
+from commerce.models.branches import PerfilSucursal, Sucursal
+from commerce.models.catalog import Producto
+from commerce.models.categories import Categoria
+from commerce.models.quotes import ObservacionSolicitud, SolicitudCotizacion
 
 
 class QuoteAPITests(APITestCase):

@@ -1,7 +1,5 @@
 from django.conf import settings
 from django.db import models
-from rest_framework import generics, serializers
-from rest_framework.permissions import AllowAny
 
 
 class Sucursal(models.Model):
@@ -33,16 +31,3 @@ class PerfilSucursal(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.sucursal})"
-
-
-class SucursalPublicaSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Sucursal
-        fields = ("id", "slug", "nombre", "direccion", "horario", "telefono", "mapa_url")
-
-
-class SucursalesPublicasView(generics.ListAPIView):
-    authentication_classes = ()
-    permission_classes = (AllowAny,)
-    queryset = Sucursal.objects.filter(activa=True)
-    serializer_class = SucursalPublicaSerializer

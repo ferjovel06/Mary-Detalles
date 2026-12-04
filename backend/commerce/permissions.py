@@ -1,7 +1,7 @@
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
-from .branches import Sucursal
+from commerce.models.branches import Sucursal
 
 
 def is_commerce_admin(user):

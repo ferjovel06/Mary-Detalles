@@ -1,25 +1,11 @@
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
-from rest_framework import generics, serializers
-from rest_framework.exceptions import PermissionDenied
+from rest_framework import serializers
 
-from .access import IsCommerceAdmin
-from .branches import PerfilSucursal, Sucursal
-
-
-User = get_user_model()
-ROLE_GROUPS = {"administrador": "Administrador", "vendedor": "Vendedor"}
-
-
-def account_role(user):
-    group_names = {group.name for group in user.groups.all()}
-    if user.is_superuser or ROLE_GROUPS["administrador"] in group_names:
-        return "administrador"
-    return "vendedor"
+from commerce.models.branches import PerfilSucursal, Sucursal
+from commerce.services.accounts import ROLE_GROUPS, User, account_role
 
 
 class CuentaSerializer(serializers.ModelSerializer):
@@ -128,38 +114,3 @@ class CuentaSerializer(serializers.ModelSerializer):
                 user=user, defaults={"sucursal": sucursal},
             )
             user.perfil_sucursal = perfil
-
-
-class CuentaViewMixin:
-    permission_classes = (IsCommerceAdmin,)
-    serializer_class = CuentaSerializer
-
-    def get_queryset(self):
-        staff = User.objects.filter(groups__name__in=ROLE_GROUPS.values())
-        queryset = (
-            User.objects.filter(Q(is_superuser=True) | Q(pk__in=staff.values("pk")))
-            .select_related("perfil_sucursal__sucursal")
-            .prefetch_related("groups")
-            .order_by("username", "pk")
-        )
-        if self.request.method == "PATCH":
-            queryset = queryset.select_for_update(of=("self",))
-        return queryset
-
-
-class CuentasView(CuentaViewMixin, generics.ListCreateAPIView):
-    pass
-
-
-class CuentaDetailView(CuentaViewMixin, generics.RetrieveUpdateAPIView):
-    http_method_names = ("get", "patch", "head", "options")
-
-    def get_object(self):
-        user = super().get_object()
-        if self.request.method == "PATCH" and user.is_superuser and user.pk != self.request.user.pk:
-            raise PermissionDenied("Solo el superusuario puede editar su propia cuenta.")
-        return user
-
-    @transaction.atomic
-    def patch(self, request, *args, **kwargs):
-        return super().patch(request, *args, **kwargs)

@@ -1,17 +1,20 @@
 import re
 import zlib
-from pathlib import PurePath
-from uuid import uuid4
-
 from django.core.files.storage import default_storage
-from django.http import FileResponse, Http404
-from django.views.decorators.http import require_safe
+from pathlib import PurePath
 from rest_framework import serializers
+from uuid import uuid4
 
 
 PHOTO_URL_PREFIX = "/api/comercio/fotos/"
+
+
 PHOTO_FILENAME = re.compile(r"[a-f0-9]{32}\.(?:jpg|png|webp)")
+
+
 MAX_PHOTO_SIZE = 5 * 1024 * 1024
+
+
 CONTENT_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
 
@@ -117,17 +120,3 @@ def validate_uploaded_photo(upload):
 
 def store_catalog_photo(upload, extension):
     return default_storage.save(f"catalogo/{uuid4().hex}.{extension}", upload)
-
-
-@require_safe
-def catalog_photo(request, filename):
-    if not PHOTO_FILENAME.fullmatch(filename):
-        raise Http404
-    try:
-        handle = default_storage.open(f"catalogo/{filename}", "rb")
-    except FileNotFoundError as exc:
-        raise Http404 from exc
-    extension = filename.rsplit(".", 1)[1]
-    response = FileResponse(handle, content_type=CONTENT_TYPES[extension], filename=filename)
-    response["X-Content-Type-Options"] = "nosniff"
-    return response

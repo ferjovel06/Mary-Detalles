@@ -5,10 +5,11 @@ from django.contrib.auth.models import Group
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .branches import Sucursal
-from .catalog import Producto
-from .categories import Categoria
-from .prices import CambioCatalogo, SolicitudPrecio, propose_price
+from commerce.models.branches import Sucursal
+from commerce.models.catalog import Producto
+from commerce.models.categories import Categoria
+from commerce.models.prices import CambioCatalogo, SolicitudPrecio
+from commerce.services.prices import propose_price
 
 
 class PriceApprovalTests(APITestCase):

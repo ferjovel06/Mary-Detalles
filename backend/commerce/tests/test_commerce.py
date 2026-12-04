@@ -2,11 +2,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient, APITestCase
 
-from crm.models import Lead
+from crm.models.leads import Lead
 
-from .branches import PerfilSucursal, Sucursal
-from .catalog import Producto
-from .categories import Categoria
+from commerce.models.branches import PerfilSucursal, Sucursal
+from commerce.models.catalog import Producto
+from commerce.models.categories import Categoria
 
 
 class CommerceFlowsTests(APITestCase):

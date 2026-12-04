@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .branches import PerfilSucursal, Sucursal
+from commerce.models.branches import PerfilSucursal, Sucursal
 
 
 @admin.register(Sucursal)

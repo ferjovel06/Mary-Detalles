@@ -1,11 +1,11 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient, APITestCase
 
-from .branches import Sucursal
-from .catalog import Producto
-from .categories import Categoria
-from .customers import PerfilCliente
-from .quotes import SolicitudCotizacion
+from commerce.models.branches import Sucursal
+from commerce.models.catalog import Producto
+from commerce.models.categories import Categoria
+from commerce.models.customers import PerfilCliente
+from commerce.models.quotes import SolicitudCotizacion
 
 
 class CustomerFlowTests(APITestCase):
