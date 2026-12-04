@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
 import CustomerPortal from './customer-portal'
 import { embeddedMap } from './branch-map'
+import storefrontLogo from './assets/mary-detalles-logo.png'
 
 import { storefrontArt } from './storefront-art'
 import './storefront.css'
@@ -20,7 +21,7 @@ const choices = (fixed, items, field) => [...new Map([...fixed, ...items.map(ite
 function Header({ page, customer }) {
   const [expanded, setExpanded] = useState(false)
   return <header className="md-header md-container">
-    <a className="md-logo" href={root} aria-label="Mary Detalles, inicio"><span>Mary</span>Detalles</a>
+    <a className="md-logo" href={root} aria-label="Mary Detalles, inicio"><img src={storefrontLogo} width="112" height="76" alt="" /></a>
     <button type="button" className="md-menu" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Menú</button>
     <nav className={expanded ? 'md-nav md-nav-open' : 'md-nav'} aria-label="Navegación de la tienda">
       {nav.map(([path, title]) => <a key={path} href={link(path)} aria-current={page === path ? 'page' : undefined}
