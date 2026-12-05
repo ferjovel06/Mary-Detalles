@@ -12,8 +12,6 @@ Plataforma web de regalos personalizados.
 
 ## El proyecto
 
-La rama de la plataforma comercial incluye el sitio público y la gestión de productos, cotizaciones, cuentas, precios e historial. Las instrucciones de ejecución local y el contrato de integración están en [Plataforma comercial](docs/plataforma-comercial.md).
-
 Mary Detalles busca facilitar la elección de regalos personalizados y conectar a sus clientes con el equipo de ventas. La plataforma reunirá el catálogo de productos, las opciones de personalización y las solicitudes de cotización en un solo lugar.
 
 La primera versión contempla las siguientes funcionalidades.
