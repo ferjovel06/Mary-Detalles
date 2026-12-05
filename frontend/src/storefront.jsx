@@ -2,13 +2,31 @@ import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
 import CustomerPortal from './customer-portal'
 import { embeddedMap } from './branch-map'
-import storefrontLogo from './assets/mary-detalles-logo.png'
 
-import { storefrontArt } from './storefront-art'
+import { homeCategoryIcons, promotionArt, storefrontArt, storefrontIcons } from './storefront-art'
 import './storefront.css'
 
 const root = '#/tienda'
 const occasions = ['Cumpleaños', 'Aniversario', 'Día de la Madre', 'Graduación', 'San Valentín']
+const categoryCovers = new Map([
+  ['regalos', 'regalos'], ['peluches', 'peluches'], ['papelería', 'papeleria'],
+  ['arreglos personalizados', 'arreglos'], ['accesorios', 'accesorios'], ['ocasiones especiales', 'ocasiones'],
+])
+const coverOrder = [...categoryCovers.values()]
+
+function orderedCategories(data) {
+  return rows(data).map(category => {
+    const cover = categoryCovers.get(category.nombre.trim().toLowerCase())
+    return { ...category, cover, order: cover ? coverOrder.indexOf(cover) : coverOrder.length }
+  }).sort((first, second) => first.order - second.order)
+}
+const illustratedOccasions = [
+  ['Cumpleaños', 'Cumpleaños', storefrontIcons.birthday],
+  ['Aniversario', 'Aniversarios', null],
+  ['Día de la Madre', 'Día de la Madre', storefrontIcons.mothersDay],
+  ['Graduación', 'Graduaciones', storefrontIcons.graduation],
+  ['San Valentín', 'San Valentín', storefrontIcons.valentines],
+]
 const nav = [
   ['', 'Inicio'], ['/catalogo', 'Catálogo'], ['/categorias', 'Categorías'],
   ['/promociones', 'Promociones'], ['/sucursales', 'Sucursales'],
@@ -21,14 +39,18 @@ const choices = (fixed, items, field) => [...new Map([...fixed, ...items.map(ite
 function Header({ page, customer }) {
   const [expanded, setExpanded] = useState(false)
   return <header className="md-header md-container">
-    <a className="md-logo" href={root} aria-label="Mary Detalles, inicio"><img src={storefrontLogo} width="112" height="76" alt="" /></a>
-    <button type="button" className="md-menu" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Menú</button>
+    <a className="md-logo" href={root} aria-label="Mary Detalles, inicio"><img src={storefrontArt.headerArtwork} alt="" /></a>
+    <button type="button" className="md-menu" aria-label="Menú" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <img src={storefrontIcons.menu} alt="" />
+    </button>
     <nav className={expanded ? 'md-nav md-nav-open' : 'md-nav'} aria-label="Navegación de la tienda">
       {nav.map(([path, title]) => <a key={path} href={link(path)} aria-current={page === path ? 'page' : undefined}
         onClick={() => setExpanded(false)}>{title}</a>)}
       <a href={link(customer ? '/cuenta' : '/ingresar')} onClick={() => setExpanded(false)}>
         {customer ? 'Mi cuenta' : 'Ingresar'}
       </a>
+      {['/categorias', '/promociones', '/sucursales'].includes(page) &&
+        <a className="md-categories-mobile-quote" href={link('/cotizar')} onClick={() => setExpanded(false)}>Cotizar</a>}
     </nav>
     <a className="md-button" href={link('/cotizar')} onClick={() => setExpanded(false)}>Cotizar</a>
   </header>
@@ -102,6 +124,7 @@ function Home() {
   const featured = useResource('productos/?destacado=true')
   const categories = useResource('categorias/')
   const products = rows(featured.data).slice(0, 4)
+  const shortcuts = orderedCategories(categories.data)
   return <>
     <Hero large photo={storefrontArt.home} eyebrow="Detalles que enamoran" title="Regalos especiales, momentos inolvidables."
       subtitle="Bienvenida a Mary Detalles. Encuentra regalos únicos y arreglos personalizados para quienes más quieres.">
@@ -118,10 +141,13 @@ function Home() {
         <p className="md-small md-price-note">Precios orientativos en córdobas. El valor final depende de la personalización.</p>
       </Feedback>
     </section>
-    {rows(categories.data).length > 0 && <section className="md-section md-categories-strip">
+    {shortcuts.length > 0 && <section className="md-section md-categories-strip">
       <h2>Un detalle para cada ocasión</h2>
-      <div className="md-category-grid">{rows(categories.data).map(category => <a key={category.id} className="md-category-shortcut"
-        href={link('/catalogo', { categoria: category.nombre })}>{category.nombre} <span aria-hidden="true">→</span></a>)}</div>
+      <div className="md-category-grid">{shortcuts.map(category => <a key={category.id} className="md-category-shortcut"
+        href={link('/catalogo', { categoria: category.nombre })}>
+        <img src={homeCategoryIcons[category.cover] ?? homeCategoryIcons.regalos} alt="" />
+        <span>{category.nombre}</span>
+      </a>)}</div>
     </section>}
   </>
 }
@@ -206,39 +232,58 @@ function Catalog({ search, branches }) {
 }
 
 function Categories() {
-  const products = useResource('productos/')
   const categories = useResource('categorias/')
-  const items = rows(products.data)
-  return <>
-    <Hero title="Encuentra el detalle ideal" subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión." />
-    <section className="md-section"><h2>Nuestras categorías</h2>
-      <Feedback resource={categories} empty={!rows(categories.data).length && 'Todavía no hay categorías publicadas.'}>
-        <div className="md-category-grid">{rows(categories.data).map(category => <article className="md-category-card md-card" key={category.id}>
-          <Photo url={items.find(item => item.categoria === category.nombre)?.fotos?.[0]} />
-          <div><h3>{category.nombre}</h3>{category.descripcion && <p>{category.descripcion}</p>}
-            <a className="md-button md-outline" href={link('/catalogo', { categoria: category.nombre })}>Explorar →</a></div>
-        </article>)}</div>
+  const cards = orderedCategories(categories.data)
+  return <div className="md-categories-page">
+    <Hero title={<><span className="md-categories-desktop-title">Encuentra el detalle ideal</span>
+      <span className="md-categories-mobile-title">Categorías y ocasiones</span></>}
+      subtitle="Explora nuestras categorías y descubre regalos especiales para cada ocasión."
+      photo={storefrontArt.categoryArtwork} />
+    <section className="md-section">
+      <h2 className="md-categories-heading"><img src={storefrontIcons.gift} alt="" />Nuestras categorías</h2>
+      <Feedback resource={categories} empty={!cards.length && 'Todavía no hay categorías publicadas.'}>
+        <div className="md-category-grid">{cards.map(category => <a className="md-category-card md-card" key={category.id}
+          href={link('/catalogo', { categoria: category.nombre })} aria-label={'Explorar ' + category.nombre}>
+          {category.cover ? <div className="md-category-cover" data-cover={category.cover}>
+            <img src={storefrontArt.categoryArtwork} alt="" />
+          </div> : <Photo />}
+          <div className="md-category-card-copy"><h3>{category.nombre}</h3>
+            {category.descripcion && <p>{category.descripcion}</p>}
+            <span className="md-button md-outline" aria-hidden="true">Explorar →</span>
+          </div>
+        </a>)}</div>
       </Feedback>
     </section>
-    <section className="md-section"><h2>Ocasiones especiales</h2><div className="md-occasion-grid">
-      {choices(occasions, items, 'ocasion').map(occasion => <article className="md-occasion-card md-card" key={occasion}>
-        <h3>{occasion}</h3><a className="md-button md-outline" href={link('/catalogo', { ocasion: occasion })}>Explorar →</a>
-      </article>)}
+    <section className="md-section md-occasion-section">
+      <h2 className="md-categories-heading"><img src={storefrontIcons.calendar} alt="" />Ocasiones especiales</h2>
+      <div className="md-occasion-grid">
+        {illustratedOccasions.map(([occasion, title, icon]) => <article className="md-occasion-card md-card" key={occasion}>
+          {icon ? <img src={icon} alt="" /> : <div className="md-anniversary-icon" aria-hidden="true">
+            <img src={storefrontIcons.anniversaryLeft} alt="" /><img src={storefrontIcons.anniversaryRight} alt="" />
+          </div>}
+          <div><h3>{title}</h3>
+            <a className="md-button md-outline" aria-label={'Explorar ' + title} href={link('/catalogo', { ocasion: occasion })}>Explorar →</a>
+          </div>
+        </article>)}
     </div></section>
-  </>
+  </div>
 }
 
+const demonstrationPhone = '50500000000'
+const telephoneDigits = branch => branch?.telefono?.replace(/\D/g, '') || ''
+
 function whatsapp(branch, message) {
-  const digits = branch?.telefono?.replace(/\D/g, '') || ''
+  const digits = telephoneDigits(branch)
   if (digits.length < 8 || digits.length > 15) return ''
   const phone = digits.length === 8 ? '505' + digits : digits
+  if (phone === demonstrationPhone) return ''
   return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message)
 }
 
 function WhatsApp({ branch, message, children }) {
   const destination = whatsapp(branch, message)
   return destination ? <a className="md-button md-outline" href={destination} target="_blank" rel="noreferrer">{children}</a>
-    : <span className="md-small">WhatsApp por confirmar</span>
+    : null
 }
 
 function Detail({ id }) {
@@ -290,27 +335,79 @@ function Detail({ id }) {
   </>
 }
 
+const promotionDesigns = new Map([
+  ['Peluches seleccionados', [promotionArt.promoBear, '−10%']],
+  ['Arreglos especiales', [promotionArt.promoFlowers, '2×1']],
+  ['Personalizados con amor', [promotionArt.promoPersonalized, '−15%']],
+])
+
 function Promotions() {
-  const featured = useResource('productos/?destacado=true')
-  const products = rows(featured.data)
-  return <>
-    <Hero eyebrow="Selección de temporada" title="Detalles que sorprenden"
-      subtitle="Descubre los regalos destacados de Mary Detalles." />
-    <section className="md-section"><h2>Destacados de temporada</h2>
-      {featured.loading ? <p className="md-feedback" role="status">Cargando…</p> : <Products items={products} />}
+  const promotions = useResource('promociones/')
+  const offers = rows(promotions.data)
+  return <div className="md-promotions-page md-illustrated-page">
+    <Hero eyebrow="Promociones" title="Detalles que sorprenden"
+      photo={storefrontArt.storefrontArtwork} subtitle="Descubre nuestras promociones en regalos y detalles personalizados." />
+    <h1 className="md-overview-mobile-title">Promociones</h1>
+    <section className="md-section">
+      <h2 className="md-promotion-section-title">Promociones vigentes</h2>
+      <Feedback resource={promotions} empty={!offers.length && 'No hay promociones publicadas.'}>
+        <div className="md-promotion-grid">{offers.map(offer => {
+          const [cover, benefit] = (offer.demostrativa && promotionDesigns.get(offer.titulo)) || []
+          return <article key={offer.id} className="md-card md-promotion-card">
+            {cover && <div className="md-promotion-art">
+              <img src={cover} width="1024" height="512" alt="" />
+              <span className="md-promotion-badge">{benefit}</span>
+            </div>}
+            <div className="md-promotion-copy">
+              <h3>{offer.titulo}</h3>
+              {benefit && <strong className="md-promotion-mobile-benefit">{benefit}</strong>}
+              <p>{offer.descripcion}</p>
+              <small>Vigencia: {formatOfferDate(offer.inicio, offer.fin)}</small>
+              <a className="md-button md-outline" href={link('/cotizar', {
+                mensaje: 'Consulta sobre la promoción: ' + offer.titulo,
+              })}>Consultar promoción</a>
+            </div>
+          </article>
+        })}</div>
+      </Feedback>
+      {!!offers.length && <p className="md-promotion-note">Sujetas a disponibilidad. Consultá las condiciones antes de cotizar.</p>}
     </section>
-  </>
+  </div>
 }
 
-function BranchInfo({ branch, compact = false }) {
-  const fields = [['Dirección', branch.direccion], ['Horario', branch.horario], ['Teléfono', branch.telefono]]
-  return <div className="md-branch-info"><h2>{compact ? branch.nombre : 'Información de la sucursal'}</h2>
-    <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Por confirmar'}</dd></div>)}</dl>
+function formatOfferDate(start, end) {
+  const date = new Intl.DateTimeFormat('es-NI', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return date.formatRange(new Date(start), new Date(end))
+}
+
+function BranchInfo({ branch, compact = false, overview = false }) {
+  const fields = [
+    ['Dirección', branch.direccion, storefrontIcons.branchAddress],
+    ['Horario', branch.horario, storefrontIcons.branchHours],
+    ['Teléfono', telephoneDigits(branch) === demonstrationPhone ? '' : branch.telefono, storefrontIcons.branchPhone],
+  ].filter(([, value]) => value)
+  const branchHref = link('/sucursales/' + branch.slug)
+  const city = branch.nombre.replace(/^Mary Detalles\s+/i, '')
+  const message = 'Hola, Mary Detalles. Quisiera información sobre la sucursal de ' + city + '.'
+  const destination = whatsapp(branch, message)
+  return <div className="md-branch-info">
+    <h2>{overview ? <a className="md-branch-name" href={branchHref}>{city}</a>
+      : compact ? branch.nombre : 'Información de la sucursal'}</h2>
+    <dl>{fields.map(([label, value, icon]) => <div key={label}>
+      <dt>{overview && <img src={icon} alt="" />}{label}</dt>
+      <dd>{value}</dd>
+    </div>)}</dl>
+    {overview ? <div className="md-branch-overview-actions">
+      {destination
+        ? <a className="md-button md-branch-whatsapp" href={destination} target="_blank" rel="noreferrer">Consultar por WhatsApp</a>
+        : <a className="md-button md-branch-whatsapp" href={link('/cotizar', { sucursal: branch.slug })}>Consultar sucursal</a>}
+      <a className="md-button md-branch-mobile-detail" href={branchHref}>Ver sucursal</a>
+    </div> :
     <div className="md-actions">
-      <WhatsApp branch={branch} message={'Hola, Mary Detalles. Quisiera información sobre la sucursal de ' + branch.nombre + '.'}>Consultar por WhatsApp</WhatsApp>
-      {compact && <a className="md-button" href={link('/sucursales/' + branch.slug)}>Ver sucursal</a>}
+      <WhatsApp branch={branch} message={message}>Consultar por WhatsApp</WhatsApp>
+      {compact && <a className="md-button" href={branchHref}>Ver sucursal</a>}
       {!compact && <a className="md-button" href={link('/catalogo', { sucursal: branch.slug })}>Ver catálogo de esta sucursal</a>}
-    </div>
+    </div>}
   </div>
 }
 
@@ -325,31 +422,38 @@ function Branches({ resource, slug, contact }) {
       <Hero title={'Nuestra sucursal en ' + branch.nombre}
         subtitle="Consulta la información de la sucursal antes de visitarnos." />
       <section className="md-section md-branch-detail">
-        <Photo />
+        <Photo url={branch.foto_url} alt={'Foto de referencia de la sucursal ' + branch.nombre} />
         <div className="md-card"><BranchInfo branch={branch} /></div>
       </section>
-      <section className="md-section md-map md-card" aria-label="Ubicación en mapa"><div>
-        <h2>{map ? 'Ubicación en mapa' : 'Mapa pendiente de confirmar'}</h2>
+      {map && <section className="md-section md-map md-card" aria-label="Ubicación en mapa"><div>
+        <h2>Ubicación en mapa</h2>
         {embed && <iframe title={'Mapa de la sucursal ' + branch.nombre} src={embed}
           loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups" />}
-        {map ? <a className="md-button md-outline" href={map} target="_blank" rel="noreferrer">Abrir mapa ↗</a>
-          : <p>La ubicación oficial de esta sucursal estará disponible aquí.</p>}
-      </div></section>
+        <a className="md-button md-outline" href={map} target="_blank" rel="noreferrer">Abrir mapa ↗</a>
+      </div></section>}
     </>
   }
-  return <>
+  return <div className={contact ? undefined : 'md-branches-page md-illustrated-page'}>
     <Hero title={contact ? 'Contacto' : 'Visítanos en nuestras sucursales'}
-      subtitle="Te esperamos para ayudarte a encontrar el detalle perfecto." />
-    <section className="md-section"><h2>Nuestras sucursales en Nicaragua</h2>
+      photo={contact ? undefined : storefrontArt.storefrontArtwork}
+      subtitle={<>Te esperamos para ayudarte a encontrar el detalle perfecto.
+        {!contact && <><br />Confirma los datos de tu sucursal antes de visitarnos.</>}</>} />
+    {!contact && <h1 className="md-overview-mobile-title">Nuestras sucursales</h1>}
+    <section className="md-section">
+      <div className="md-branch-section-heading">
+        <h2>Nuestras sucursales en Nicaragua</h2>
+      </div>
       <Feedback resource={resource} empty={(slug && 'No encontramos esta sucursal.') || (!branches.length && 'Aún no hay sucursales disponibles.')}>
         <div className="md-branch-list">{branches.map(item => <article className="md-card" key={item.id}>
-          {!contact && <Photo />}
-          <BranchInfo branch={item} compact />
+          {!contact && <div className="md-branch-card-photo">
+            <Photo key={item.foto_url} url={item.foto_url} alt={'Foto de referencia de la sucursal ' + item.nombre} />
+          </div>}
+          <BranchInfo branch={item} compact overview={!contact} />
         </article>)}</div>
       </Feedback>
       {slug && <a href={link('/sucursales')}>Ver todas las sucursales</a>}
     </section>
-  </>
+  </div>
 }
 
 function QuoteForm({ products, branches, filters, customer }) {
@@ -381,7 +485,6 @@ function QuoteForm({ products, branches, filters, customer }) {
     const detalles = [
       description,
       fields.correo && 'Correo: ' + fields.correo,
-      fields.fecha && 'Fecha requerida: ' + fields.fecha,
     ].filter(Boolean).join('\n')
     setError('')
     setBusy(true)
@@ -403,29 +506,28 @@ function QuoteForm({ products, branches, filters, customer }) {
     {customer && <p><a href={link('/cuenta')}>Ver mis cotizaciones</a></p>}
     <a className="md-button" href={link('/catalogo')}>Volver al catálogo</a>
   </section>
-  return <form className="md-card md-form md-quote-form" onSubmit={submit}>
+  return <form className="md-card md-form md-quote-form" onSubmit={submit}
+    style={{ '--quote-dropdown': 'url("' + storefrontIcons.dropdown + '")' }}>
     <h2>Completa tu solicitud</h2>
     <div className="md-form-grid">
-      <label>Nombre completo<input name="nombre" autoComplete="name" placeholder="Escribe tu nombre" required maxLength={120} defaultValue={customer?.nombre} /></label>
-      <label>Teléfono / WhatsApp<input name="telefono" type="tel" autoComplete="tel" placeholder="Número de contacto" required maxLength={25} defaultValue={customer?.telefono} /></label>
-      <label className="md-wide">Correo electrónico (opcional)<input name="correo" type="email" autoComplete="email" placeholder="Tu correo electrónico" maxLength={254} defaultValue={customer?.correo} /></label>
+      <label>Nombre completo<input name="nombre" autoComplete="name" placeholder="Escribe tu nombre completo" required maxLength={120} defaultValue={customer?.nombre} /></label>
+      <label>Teléfono / WhatsApp<input name="telefono" type="tel" autoComplete="tel" placeholder="Tu número de contacto" required maxLength={25} defaultValue={customer?.telefono} /></label>
+      <label>Correo electrónico (opcional)<input name="correo" type="email" autoComplete="email" placeholder="Tu correo electrónico" maxLength={254} defaultValue={customer?.correo} /></label>
       <label>Sucursal de preferencia<select name="sucursal" value={branchId} required onChange={event => {
         setBranchId(event.target.value)
         setProductId('')
       }}><option value="">Selecciona una sucursal</option>
       {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.nombre}</option>)}</select></label>
-      <label>Producto de interés<select name="producto" required value={productId} onChange={event => selectProduct(event.target.value)}>
+      <label className="md-wide">Producto de interés<select name="producto" required value={productId} onChange={event => selectProduct(event.target.value)}>
         <option value="">Selecciona un producto</option>{available.map(product => <option key={product.id} value={product.id}>
           {product.nombre}{!branchId && product.sucursal?.nombre ? ' · ' + product.sucursal.nombre : ''}</option>)}
       </select></label>
-      <label className="md-wide">Detalles de personalización<textarea name="detalles" required maxLength={1650} placeholder="Cuéntanos tu idea, temática, colores, cantidad y mensaje…"
+      <label className="md-wide">Detalles de personalización<textarea name="detalles" required maxLength={1650} placeholder="Cuéntanos la ocasión, colores, cantidad y el mensaje que te gustaría incluir…"
         defaultValue={filters.mensaje || ''} /></label>
-      <label className="md-wide">Fecha requerida (opcional)<input name="fecha" type="date" /></label>
     </div>
     {error && <p className="md-feedback md-error" role="alert">{error}</p>}
-    <div className="md-actions"><button className="md-button" disabled={busy}>{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
-      <a className="md-button md-outline" href={link('/catalogo')}>Cancelar</a></div>
-    <p className="md-small">El equipo se comunicará contigo para dar seguimiento.</p>
+    <button className="md-button md-quote-submit" disabled={busy}>{busy ? 'Enviando…' : 'Enviar solicitud'}</button>
+    <p className="md-small">El equipo de Mary Detalles se comunicará contigo para dar seguimiento a tu solicitud.</p>
   </form>
 }
 
@@ -434,14 +536,14 @@ function Quote({ resource, search, customer }) {
   const products = useResource('productos/')
   const branches = rows(resource.data)
   const items = rows(products.data)
-  const selected = items.find(item => String(item.id) === filters.producto)
-  const quotePhoto = selected?.fotos?.[0]
-  return <>
+  return <div className="md-quote-page">
     <Hero photo={storefrontArt.quote} title="Solicita tu cotización" subtitle="Cuéntanos qué detalle necesitas y prepararemos una propuesta personalizada para ti." />
     <div className="md-section md-quote">
-      <aside>{quotePhoto && <Photo key={quotePhoto} url={quotePhoto} alt={selected.nombre} />}
-        <div className="md-personalize"><h2>¿Por qué cotizar con nosotros?</h2>
-          <ul><li>Diseños personalizados</li><li>Atención personalizada</li><li>Entrega en sucursal</li><li>Opciones para cada ocasión</li></ul>
+      <aside className="md-quote-aside">
+        <div className="md-quote-photo"><img src={storefrontArt.quote} alt="Peluche, taza y regalo personalizado de Mary Detalles" /></div>
+        <div className="md-personalize md-quote-benefits"><h2>¿Por qué cotizar con nosotros?</h2>
+          <ul>{['Atención personalizada', 'Detalles a tu medida', 'Seguimiento de tu solicitud'].map(benefit =>
+            <li key={benefit}><img src={storefrontIcons.quoteBenefit} alt="" />{benefit}</li>)}</ul>
         </div>
       </aside>
       <Feedback resource={resource} empty={!branches.length && 'Aún no hay sucursales disponibles para cotizar.'}>
@@ -450,7 +552,7 @@ function Quote({ resource, search, customer }) {
         </Feedback>
       </Feedback>
     </div>
-  </>
+  </div>
 }
 
 export default function Storefront({ path, search }) {
@@ -483,7 +585,8 @@ export default function Storefront({ path, search }) {
   else if (!page) content = <Home />
   else content = <section className="md-section"><h1>Página no disponible</h1><a href={root}>Volver al inicio</a></section>
 
-  return <div className="md md-storefront">
+  const overview = ['/categorias', '/promociones', '/sucursales'].includes(page)
+  return <div className={'md md-storefront' + (overview ? ' md-storefront-categories' : '')}>
     <Header page={product ? '/catalogo' : branch ? '/sucursales' : page} customer={customer} />
     <main className="md-container md-main">{content}</main>
     <Footer branches={rows(branches.data)} />
