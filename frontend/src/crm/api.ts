@@ -1,4 +1,5 @@
 import { crmLocation, isCrmPath, loginRoute } from './crm-navigation'
+import { ApiValidationError, validationMessages } from './api-errors'
 
 export const estados = ['nuevo', 'contactado', 'cotizado', 'ganado', 'perdido'] as const
 export const fuentes = ['whatsapp', 'instagram', 'facebook', 'web', 'presencial', 'referido', 'otro'] as const
@@ -65,6 +66,9 @@ async function request<T>(path: string, method = 'GET', data?: object): Promise<
     const fallback = response.status === 403 ? 'No tenés permiso para realizar esta acción.'
       : response.status === 404 ? 'No se encontró el recurso solicitado.'
       : 'La API respondió con un error HTTP ' + response.status + '.'
+    if (response.status === 400) {
+      throw new ApiValidationError(detail || fallback, validationMessages(result))
+    }
     throw new Error(detail || fallback)
   }
   if (!isJson) throw new Error('La API devolvió una respuesta en un formato inesperado.')

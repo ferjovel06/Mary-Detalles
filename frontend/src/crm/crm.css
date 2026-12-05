@@ -77,3 +77,12 @@ button,.button{display:inline-flex;align-items:center;justify-content:center;min
 .account a { padding: .4rem .25rem; }
 .back-link { display: inline-flex; align-items: center; min-height: 2.5rem; }
 .content dd a { overflow-wrap: anywhere; }
+
+.crm-field-error {
+  color: #8b1e2b;
+  font-size: .875rem;
+  font-weight: 500;
+}
+[aria-invalid="true"] {
+  border-color: #a83248;
+}

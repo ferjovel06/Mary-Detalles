@@ -4,6 +4,8 @@ import { api, canFollowUp, demo, estados, fuentes, tipos, getSession, session, s
 import type { Estado, Input, Lead, Session, Tipo } from './api'
 import { crmLocation, leadListing, listReturn, loginDestination, loginRoute, withReturn } from './crm-navigation'
 import maryDetallesLogo from '../assets/mary-detalles-logo.png'
+import { emptyFeedback, formFeedback } from './api-errors'
+import FormField from './FormField'
 
 const route = () => window.location.hash.slice(1) || '/leads'
 const go = (path: string) => window.location.replace('#' + path)
@@ -32,22 +34,22 @@ function useData<T>(request: () => Promise<T>, revision?: string) {
 }
 
 function Login({expired,onLogin}:{expired:boolean;onLogin:(value: Session)=>void}) {
-  const [error,setError] = useState('')
+  const [feedback,setFeedback] = useState(emptyFeedback)
   const [busy,setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    setBusy(true); setError('')
-    try { onLogin(await api.login(String(data.get('user')).trim(),String(data.get('pass')))) }
-    catch (reason) { setError(message(reason)) }
+    setBusy(true); setFeedback(emptyFeedback)
+    try { onLogin(await api.login(String(data.get('username')).trim(),String(data.get('password')))) }
+    catch (reason) { setFeedback(formFeedback(reason, ['username', 'password'])) }
     finally { setBusy(false) }
   }
   return <main className="login"><section className="panel login-card">
     <img src={maryDetallesLogo} width="112" height="77" alt="" /><h1>Mary Detalles</h1><p>Acceso al CRM</p>
     <form className="stack" onSubmit={submit}>
-      <label>Usuario<input name="user" autoComplete="username" required /></label>
-      <label>Contraseña<input name="pass" type="password" autoComplete="current-password" required /></label>
-      {notice(error || (expired ? 'Tu sesión venció. Iniciá sesión de nuevo.' : ''))}<button disabled={busy}>{busy?'Ingresando…':'Iniciar sesión'}</button>
+      <FormField label="Usuario" error={feedback.fields.username}><input name="username" autoComplete="username" required /></FormField>
+      <FormField label="Contraseña" error={feedback.fields.password}><input name="password" type="password" autoComplete="current-password" required /></FormField>
+      {notice(feedback.message || (expired ? 'Tu sesión venció. Iniciá sesión de nuevo.' : ''))}<button disabled={busy}>{busy?'Ingresando…':'Iniciar sesión'}</button>
     </form>
     {demo && <p className="demo">Demostración · Usuario <b>vendedor</b> o <b>admin</b>, contraseña <b>demo</b>.</p>}
     <p className="after"><a href="#/tienda">← Volver a la tienda</a></p>
@@ -89,7 +91,7 @@ function Results({filters,returnTo}:{filters:Filters;returnTo:string}) {
 }
 
 function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}) {
-  const [error,setError] = useState('')
+  const [feedback,setFeedback] = useState(emptyFeedback)
   const [busy,setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -99,22 +101,27 @@ function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}
       fuente:value('fuente') as Input['fuente'],mensaje:value('mensaje')}
     const assignee = value('asignado_a') || null
     if (admin && assignee !== (lead?.asignado_a ?? null)) input.asignado_a = assignee
-    if(!input.nombre || !input.correo || !input.telefono || !input.interes){setError('Completá los campos obligatorios.');return}
-    setBusy(true);setError('')
+    const required = ['nombre', 'correo', 'telefono', 'interes'] as const
+    const missing = required.filter(field => !input[field])
+    if (missing.length) {
+      setFeedback({ fields: Object.fromEntries(missing.map(field => [field, 'Completá este campo.'])), message: '' })
+      return
+    }
+    setBusy(true);setFeedback(emptyFeedback)
     try { go(withReturn('/leads/'+(await api.save(input,lead?.id)).id, returnTo)) }
-    catch(reason){setError(message(reason))}
+    catch(reason){setFeedback(formFeedback(reason, ['nombre', 'correo', 'telefono', 'interes', 'fuente', 'mensaje', ...(admin ? ['asignado_a'] : [])]))}
     finally{setBusy(false)}
   }
   return <><BackLink to={lead ? withReturn('/leads/'+lead.id, returnTo) : returnTo}/><h1>{lead?'Editar lead':'Registrar lead'}</h1>
     <form className="panel grid" onSubmit={submit}>
-      <label>Nombre<input name="nombre" required maxLength={120} defaultValue={lead?.nombre}/></label>
-      <label>Correo<input name="correo" type="email" required maxLength={254} defaultValue={lead?.correo}/></label>
-      <label>Teléfono<input name="telefono" type="tel" required maxLength={25} defaultValue={lead?.telefono}/></label>
-      <label>Interés<input name="interes" required maxLength={200} defaultValue={lead?.interes}/></label>
-      <label>Fuente<select name="fuente" defaultValue={lead?.fuente || 'web'}>{options(fuentes)}</select></label>
-      {admin && <label>Usuario vendedor (opcional)<input name="asignado_a" maxLength={150} defaultValue={lead?.asignado_a ?? ''}/></label>}
-      <label className="wide">Mensaje (opcional)<textarea name="mensaje" rows={4} maxLength={2000} defaultValue={lead?.mensaje}/></label>
-      <div className="wide">{notice(error)}<button disabled={busy}>{busy?'Guardando…':'Guardar lead'}</button></div>
+      <FormField label="Nombre" error={feedback.fields.nombre}><input name="nombre" required maxLength={120} defaultValue={lead?.nombre}/></FormField>
+      <FormField label="Correo" error={feedback.fields.correo}><input name="correo" type="email" required maxLength={254} defaultValue={lead?.correo}/></FormField>
+      <FormField label="Teléfono" error={feedback.fields.telefono}><input name="telefono" type="tel" required maxLength={25} defaultValue={lead?.telefono}/></FormField>
+      <FormField label="Interés" error={feedback.fields.interes}><input name="interes" required maxLength={200} defaultValue={lead?.interes}/></FormField>
+      <FormField label="Fuente" error={feedback.fields.fuente}><select name="fuente" defaultValue={lead?.fuente || 'web'}>{options(fuentes)}</select></FormField>
+      {admin && <FormField label="Usuario vendedor (opcional)" error={feedback.fields.asignado_a}><input name="asignado_a" maxLength={150} defaultValue={lead?.asignado_a ?? ''}/></FormField>}
+      <FormField label="Mensaje (opcional)" error={feedback.fields.mensaje} wide><textarea name="mensaje" rows={4} maxLength={2000} defaultValue={lead?.mensaje}/></FormField>
+      <div className="wide">{notice(feedback.message)}<button disabled={busy}>{busy?'Guardando…':'Guardar lead'}</button></div>
     </form></>
 }
 
@@ -124,12 +131,13 @@ function LeadPage({id,edit,admin,returnTo}:{id:number;edit:boolean;admin:boolean
   return error ? <><BackLink to={returnTo}/>{loadError(error,retry)}</> : !data ? <p role="status">Cargando lead…</p> : edit ? <Editor lead={data} admin={admin} returnTo={returnTo}/> : <Detail initial={data} returnTo={returnTo}/>
 }
 
-function StatusMove({lead,onMove,busy,disabled=false,compact=false}: {
+function StatusMove({lead,onMove,busy,disabled=false,compact=false,error}: {
   lead: Lead
   onMove: (estado: Estado) => void
   busy: boolean
   disabled?: boolean
   compact?: boolean
+  error?: string
 }) {
   const allowed = siguientesEstados[lead.estado]
   if (!allowed.length || !canFollowUp(lead)) return null
@@ -141,11 +149,11 @@ function StatusMove({lead,onMove,busy,disabled=false,compact=false}: {
   }
 
   return <form className={compact ? 'kanban-move' : 'stack after'} onSubmit={submit}>
-    <label>{compact ? 'Mover a' : 'Nuevo estado'}
+    <FormField label={compact ? 'Mover a' : 'Nuevo estado'} error={error}>
       <select key={lead.estado} name="estado" aria-label={compact ? `Mover ${lead.nombre} a` : undefined} disabled={busy || disabled}>
         {options(allowed)}
       </select>
-    </label>
+    </FormField>
     <button disabled={busy || disabled} aria-label={compact ? `Mover ${lead.nombre}` : undefined}>
       {busy ? 'Guardando…' : compact ? 'Mover' : 'Cambiar estado'}
     </button>
@@ -160,7 +168,7 @@ function Kanban() {
   const {data,error,setData,retry} = useData(loadKanban)
   const [dragId,setDragId] = useState<number | null>(null)
   const [pendingId,setPendingId] = useState<number | null>(null)
-  const [feedback,setFeedback] = useState<{lead: Lead; error?: string} | null>(null)
+  const [feedback,setFeedback] = useState<{lead: Lead; error?: string; stateError?: string} | null>(null)
   const dragged = data?.find(lead => lead.id === dragId)
 
   useEffect(() => {
@@ -176,7 +184,8 @@ function Kanban() {
       setData(current => current?.map(item => item.id === updated.id ? updated : item))
       setFeedback({lead: updated})
     } catch (reason) {
-      setFeedback({lead, error: `No se pudo mover a ${lead.nombre}. ${message(reason)}`})
+      const failure = formFeedback(reason, ['estado'])
+      setFeedback({lead, error: failure.message, stateError: failure.fields.estado})
     } finally {
       setPendingId(null)
     }
@@ -209,7 +218,7 @@ function Kanban() {
       <a href={'#' + withReturn('/leads/nuevo', '/kanban')} className="button">Registrar lead</a>
     </div>
     {error ? loadError(error,retry) : notice(feedback?.error || '')}
-    {feedback && !feedback.error && <p role="status">{feedback.lead.nombre} pasó a {label(feedback.lead.estado)}.</p>}
+    {feedback && !feedback.error && !feedback.stateError && <p role="status">{feedback.lead.nombre} pasó a {label(feedback.lead.estado)}.</p>}
     {!data && !error && <p role="status">Cargando tablero…</p>}
     {data && <div className="kanban-board">
       {estados.map(estado => {
@@ -226,7 +235,7 @@ function Kanban() {
             onDragStart={event => dragStart(event, lead)} onDragEnd={() => setDragId(null)}>
             <h3><a id={`kanban-lead-${lead.id}`} href={'#' + withReturn('/leads/'+lead.id, '/kanban')} draggable={false}>{lead.nombre}</a></h3>
             <p>{lead.interes}</p>
-            <StatusMove lead={lead} onMove={next => move(lead, next)} busy={pendingId === lead.id} disabled={pendingId !== null} compact/>
+            <StatusMove lead={lead} onMove={next => move(lead, next)} busy={pendingId === lead.id} disabled={pendingId !== null} error={feedback?.lead.id === lead.id ? feedback.stateError : undefined} compact/>
           </article>)}
         </section>
       })}
@@ -236,12 +245,12 @@ function Kanban() {
 
 function Detail({initial,returnTo}:{initial:Lead;returnTo:string}) {
   const [lead,setLead] = useState(initial)
-  const [error,setError] = useState('')
+  const [feedback,setFeedback] = useState(emptyFeedback)
   const [busy,setBusy] = useState(false)
   async function change(estado: Estado){
-    setBusy(true);setError('')
+    setBusy(true);setFeedback(emptyFeedback)
     try{setLead(await api.status(lead.id,estado))}
-    catch(reason){setError(message(reason))}
+    catch(reason){setFeedback(formFeedback(reason, ['estado']))}
     finally{setBusy(false)}
   }
   const phone = lead.telefono.replace(/[^\d+]/g, '')
@@ -253,8 +262,8 @@ function Detail({initial,returnTo}:{initial:Lead;returnTo:string}) {
       <dt>Fecha de registro</dt><dd>{formatDate(lead.creado_en)}</dd><dt>Vendedor</dt><dd>{lead.asignado_a || 'Sin asignar'}</dd>
       {lead.mensaje && <><dt>Mensaje</dt><dd>{lead.mensaje}</dd></>}</dl></section>
       <section className="panel"><h2>Estado actual</h2><div aria-live="polite">{badge(lead.estado)}</div>
-        <StatusMove lead={lead} onMove={change} busy={busy}/>
-        {error && <div className="after">{notice(error)}</div>}
+        <StatusMove lead={lead} onMove={change} busy={busy} error={feedback.fields.estado}/>
+        {feedback.message && <div className="after">{notice(feedback.message)}</div>}
       </section></div>
     <Interactions id={lead.id} revision={lead.actualizado_en} canAdd={canFollowUp(lead)}/></>
 }
@@ -262,27 +271,27 @@ function Detail({initial,returnTo}:{initial:Lead;returnTo:string}) {
 function Interactions({id, revision, canAdd}:{id:number; revision:string; canAdd:boolean}) {
   const [request] = useState(() => () => api.interactions(id))
   const {data,error,setData,retry} = useData(request, revision)
-  const [formError,setFormError] = useState('')
+  const [feedback,setFeedback] = useState(emptyFeedback)
   const [busy,setBusy] = useState(false)
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
     const form=event.currentTarget
     const values=new FormData(form)
     const nota=String(values.get('nota')).trim()
-    if(!nota){setFormError('Escribí una nota.');return}
-    setBusy(true);setFormError('')
+    if(!nota){setFeedback({fields: {nota: 'Escribí una nota.'}, message: ''});return}
+    setBusy(true);setFeedback(emptyFeedback)
     try{
       const item=await api.add(id,{nota,tipo:values.get('tipo') as Tipo,fecha:new Date(String(values.get('fecha'))).toISOString()})
       setData(old=>[...(old??[]),item].sort((a,b)=>Date.parse(b.fecha) - Date.parse(a.fecha) || b.id-a.id));form.reset()
-    }catch(reason){setFormError(message(reason))}
+    }catch(reason){setFeedback(formFeedback(reason, ['tipo', 'fecha', 'nota']))}
     finally{setBusy(false)}
   }
   return <section className="panel after"><h2>Interacciones</h2>{loadError(error,retry)}
     {!data && !error && <p role="status">Cargando interacciones…</p>}
     {data && (data.length ? <ul>{data.map(item=><li key={item.id}><strong>{label(item.tipo)}</strong> · <time dateTime={item.fecha}>{formatDateTime(item.fecha)}</time>{item.registrada_por && ` · ${item.registrada_por}`}<p className="interaction-note">{item.nota}</p></li>)}</ul> : <p>Aún no hay interacciones.</p>)}
-    {canAdd && <form className="grid" onSubmit={submit}><label>Tipo<select name="tipo">{options(tipos)}</select></label>
-      <label>Fecha<input name="fecha" type="datetime-local" required/></label><label className="wide">Nota<textarea name="nota" rows={3} maxLength={2000} required/></label>
-      <div className="wide">{notice(formError)}<button disabled={busy || !data}>{busy ? 'Registrando…' : 'Registrar interacción'}</button></div>
+    {canAdd && <form className="grid" onSubmit={submit}><FormField label="Tipo" error={feedback.fields.tipo}><select name="tipo">{options(tipos)}</select></FormField>
+      <FormField label="Fecha" error={feedback.fields.fecha}><input name="fecha" type="datetime-local" required/></FormField><FormField label="Nota" error={feedback.fields.nota} wide><textarea name="nota" rows={3} maxLength={2000} required/></FormField>
+      <div className="wide">{notice(feedback.message)}<button disabled={busy || !data}>{busy ? 'Registrando…' : 'Registrar interacción'}</button></div>
     </form>}</section>
 }
 
