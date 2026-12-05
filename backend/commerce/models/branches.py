@@ -1,14 +1,17 @@
 from django.conf import settings
 from django.db import models
 
+from commerce.validators.catalog import validate_photo_url
+
 
 class Sucursal(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     nombre = models.CharField(max_length=120)
-    direccion = models.CharField(max_length=255)
-    horario = models.CharField(max_length=200)
-    telefono = models.CharField(max_length=25)
+    direccion = models.CharField(max_length=255, blank=True)
+    horario = models.CharField(max_length=200, blank=True)
+    telefono = models.CharField(max_length=25, blank=True)
     mapa_url = models.URLField(max_length=500, blank=True)
+    foto_url = models.CharField(max_length=500, blank=True, validators=[validate_photo_url])
     activa = models.BooleanField(default=True)
 
     class Meta:

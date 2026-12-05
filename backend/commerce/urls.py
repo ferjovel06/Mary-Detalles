@@ -17,6 +17,7 @@ from commerce.views.customers import (
     CustomerSignupView,
 )
 from commerce.views.images import catalog_photo
+from commerce.views.promotions import PublicPromotionList
 from commerce.views.prices import (
     HistorialCatalogoView,
     ResolverSolicitudPrecioView,
@@ -32,6 +33,7 @@ from commerce.views.quotes import (
 urlpatterns = [
     path("sucursales/", SucursalesPublicasView.as_view(), name="sucursales-publicas"),
     path("categorias/", PublicCategoryList.as_view(), name="categorias-publicas"),
+    path("promociones/", PublicPromotionList.as_view(), name="promociones-publicas"),
     path("productos/", PublicProductListView.as_view(), name="catalogo-publico"),
     path("productos/<int:pk>/", PublicProductDetailView.as_view(), name="producto-publico"),
     path("fotos/<str:filename>/", catalog_photo, name="foto-catalogo"),
