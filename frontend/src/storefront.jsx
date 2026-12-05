@@ -307,8 +307,7 @@ function Detail({ id }) {
           <button type="button" key={index} aria-label={'Ver foto ' + (index + 1)} aria-pressed={photo === index} onClick={() => setPhoto(index)}>
             <Photo key={url} url={url} />
           </button>)}</div>}
-        <div className="md-gallery-main"><Photo key={photos[photo]} url={photos[photo]} alt={product.nombre + ', foto ' + (photo + 1)} />
-          {!!photos.length && <p className="md-small">Fotografías de referencia.</p>}</div>
+        <div className="md-gallery-main"><Photo key={photos[photo]} url={photos[photo]} alt={product.nombre + ', foto ' + (photo + 1)} /></div>
       </div>
       <div className="md-detail-copy">
         <h1>{product.nombre}</h1><div className="md-detail-price"><Price value={product.precio_orientativo} /><span className="md-small">Precio orientativo</span></div>

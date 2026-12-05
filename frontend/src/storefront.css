@@ -242,6 +242,7 @@
 .md-storefront .md-detail { gap: clamp(1.5rem, 4vw, 3.5rem); }
 .md-storefront .md-gallery { gap: 1.25rem; grid-template-columns: clamp(54px, 6vw, 83px) minmax(0, 1fr); }
 .md-storefront .md-gallery-main .md-photo { aspect-ratio: 1.07; border-radius: 22px; }
+.md-storefront .md-gallery-main img.md-photo { object-fit: scale-down; }
 .md-storefront .md-personalize { border: 0; border-radius: 16px; background: var(--storefront-pink); }
 .md-storefront .md-personalize h2 { font-size: 1.0625rem; }
 .md-storefront .md-quote { grid-template-columns: minmax(0, .574fr) minmax(0, 1fr); gap: 2rem; align-items: stretch; }
