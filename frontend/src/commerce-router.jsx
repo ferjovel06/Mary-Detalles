@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import CRM from './crm'
-import crmStyles from './crm.css?inline'
-import Staff from './staff'
-import Storefront from './storefront'
-import { isCrmPath } from './crm-navigation'
+import CRM from './crm/crm'
+import crmStyles from './crm/crm.css?inline'
+import Staff from './staff/staff'
+import Storefront from './storefront/storefront'
+import { isCrmPath } from './crm/crm-navigation'
 
 const currentRoute = () => window.location.hash.slice(1) || '/'
 
