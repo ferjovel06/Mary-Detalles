@@ -2741,7 +2741,7 @@
           "Interacciones"
         ],
         "summary": "Registrar un contacto",
-        "description": "El vendedor registra interacciones en sus leads asignados. Los cambios de estado quedan registrados de forma autom\u00e1tica.",
+        "description": "El vendedor registra interacciones en sus leads asignados. Los cambios de estado quedan registrados de forma automática.",
         "operationId": "registrarInteraccion",
         "requestBody": {
           "required": true,
@@ -2826,7 +2826,7 @@
           "Métricas"
         ],
         "summary": "Consultar indicadores del CRM",
-        "description": "El administrador recibe m\u00e9tricas de todos los leads. El vendedor recibe m\u00e9tricas solo de sus leads asignados.",
+        "description": "El administrador recibe métricas de todos los leads. El vendedor recibe métricas solo de sus leads asignados.",
         "operationId": "consultarMetricas",
         "responses": {
           "200": {
@@ -3554,6 +3554,30 @@
             "customerBearer": []
           }
         ]
+      }
+    },
+    "/api/comercio/promociones/": {
+      "get": {
+        "summary": "Listar promociones vigentes y demostrativas",
+        "tags": [
+          "Comercio"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Promociones públicas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromocionComercial"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -4342,6 +4366,31 @@
           "creada_en": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PromocionComercial": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date"
+          },
+          "fin": {
+            "type": "string",
+            "format": "date"
+          },
+          "demostrativa": {
+            "type": "boolean"
           }
         }
       }
