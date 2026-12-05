@@ -48,11 +48,5 @@ export default function BranchMapPicker({ position, onSelect, disabled }) {
   return <>
     <div ref={container} className="md-map-picker" aria-label="Mapa para seleccionar la ubicación de la sucursal" />
     {unavailable && <p role="status">El mapa no se pudo cargar. Podés pegar el enlace de ubicación.</p>}
-    <div className="md-actions">
-      <button type="button" className="md-button md-outline" disabled={disabled || unavailable} onClick={() => {
-        const { lat, lng } = instance.current.getCenter().wrap()
-        onSelect([lat, lng])
-      }}>Marcar el centro del mapa</button>
-    </div>
   </>
 }
