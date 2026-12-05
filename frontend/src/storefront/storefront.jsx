@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from './commerce-api'
+import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from '../shared/commerce-api'
 import CustomerPortal from './customer-portal'
-import { embeddedMap } from './branch-map'
+import { embeddedMap } from '../shared/branch-map'
 
 import { homeCategoryIcons, promotionArt, storefrontArt, storefrontIcons } from './storefront-art'
 import './storefront.css'

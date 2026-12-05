@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { manage, photoSource, rows, useResource } from './commerce-api'
-import { mapLink, mapPosition } from './branch-map'
+import { manage, photoSource, rows, useResource } from '../shared/commerce-api'
+import { mapLink, mapPosition } from '../shared/branch-map'
 
 const path = 'sucursales/'
 const href = '#/gestion/sucursales'

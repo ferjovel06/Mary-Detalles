@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { photoSource } from './commerce-api'
+import { photoSource } from '../shared/commerce-api'
 
 const accepted = 'image/jpeg,image/png,image/webp'
 const validFile = file => /\.(jpe?g|png|webp)$/i.test(file.name) && file.size > 0 && file.size <= 5 * 1024 * 1024

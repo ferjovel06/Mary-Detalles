@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { manage, rows, useResource } from './commerce-api'
+import { manage, rows, useResource } from '../shared/commerce-api'
 
 const path = 'categorias/'
 const href = '#/gestion/categorias'

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getStaffSession, staffSession } from './api'
+import { getStaffSession, staffSession } from '../crm/api'
 import StaffCategories from './staff-categories'
 import StaffBranches from './staff-branches'
 import ProductGallery from './product-gallery'
-import maryDetallesLogo from './assets/mary-detalles-logo.png'
-import { browse, login, manage, rows, useResource } from './commerce-api'
+import maryDetallesLogo from '../assets/mary-detalles-logo.png'
+import { browse, login, manage, rows, useResource } from '../shared/commerce-api'
 
 const base = '#/gestion'
 const status = { pendiente: 'Pendiente', en_atencion: 'En atención', finalizada: 'Finalizada', aprobada: 'Aprobada', rechazada: 'Rechazada' }

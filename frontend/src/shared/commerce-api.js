@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getStaffSession, staffSession } from './api'
+import { getStaffSession, staffSession } from '../crm/api'
 
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const customerKey = 'mary-detalles-cliente'

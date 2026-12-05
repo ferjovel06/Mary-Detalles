@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { browse, customerApi, getCustomerSession, rows, useResource } from './commerce-api'
+import { browse, customerApi, getCustomerSession, rows, useResource } from '../shared/commerce-api'
 
 const account = '#/tienda/cuenta'
 const login = '#/tienda/ingresar'

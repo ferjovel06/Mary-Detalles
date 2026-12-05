@@ -3,7 +3,7 @@ import type { DragEvent, FormEvent } from 'react'
 import { api, canFollowUp, demo, estados, fuentes, tipos, getSession, session, siguientesEstados } from './api'
 import type { Estado, Input, Lead, Session, Tipo } from './api'
 import { crmLocation, leadListing, listReturn, loginDestination, loginRoute, withReturn } from './crm-navigation'
-import maryDetallesLogo from './assets/mary-detalles-logo.png'
+import maryDetallesLogo from '../assets/mary-detalles-logo.png'
 
 const route = () => window.location.hash.slice(1) || '/leads'
 const go = (path: string) => window.location.replace('#' + path)
