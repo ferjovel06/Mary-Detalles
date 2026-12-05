@@ -3,6 +3,7 @@ import type { DragEvent, FormEvent } from 'react'
 import { api, canFollowUp, demo, estados, fuentes, tipos, getSession, session, siguientesEstados } from './api'
 import type { Estado, Input, Lead, Session, Tipo } from './api'
 import { crmLocation, leadListing, listReturn, loginDestination, loginRoute, withReturn } from './crm-navigation'
+import maryDetallesLogo from './assets/mary-detalles-logo.png'
 
 const route = () => window.location.hash.slice(1) || '/leads'
 const go = (path: string) => window.location.replace('#' + path)
@@ -42,7 +43,7 @@ function Login({expired,onLogin}:{expired:boolean;onLogin:(value: Session)=>void
     finally { setBusy(false) }
   }
   return <main className="login"><section className="panel login-card">
-    <span className="mark">MD</span><h1>Mary Detalles</h1><p>Acceso al CRM</p>
+    <img src={maryDetallesLogo} width="112" height="77" alt="" /><h1>Mary Detalles</h1><p>Acceso al CRM</p>
     <form className="stack" onSubmit={submit}>
       <label>Usuario<input name="user" autoComplete="username" required /></label>
       <label>Contraseña<input name="pass" type="password" autoComplete="current-password" required /></label>
@@ -320,7 +321,7 @@ export default function CRM(){
       :match?<LeadPage key={path} id={Number(match[1])} edit={!!match[2]} admin={admin} returnTo={returnTo}/>
       :path==='/leads'?<Listing key={current} params={params}/>
       :<><h1>Página no disponible</h1><BackLink to="/leads"/></>
-  return <><header><div className="shell nav"><a className="brand" href="#/leads"><span className="mark">MD</span>Mary Detalles CRM</a>
+  return <><header><div className="shell nav"><a className="brand" href="#/leads"><img src={maryDetallesLogo} width="64" height="44" alt="" />Mary Detalles CRM</a>
     <nav aria-label="Menú principal"><a href="#/leads" aria-current={path.startsWith('/leads')?'page':undefined}>Leads</a><a href="#/kanban" aria-current={path==='/kanban'?'page':undefined}>Kanban</a><a href="#/metricas" aria-current={path==='/metricas'?'page':undefined}>Métricas</a></nav>
     <div className="account"><a href="#/gestion">Gestión</a><a href="#/tienda">Tienda</a><span>{user.usuario.username} · {label(user.usuario.rol)}</span><button className="secondary" onClick={()=>{session(null);setCurrent('/login');setUser(null);go('/login')}}>Cerrar sesión</button></div></div></header>
     <main className="shell content">{content}</main></>

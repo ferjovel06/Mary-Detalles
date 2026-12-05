@@ -3,6 +3,7 @@ import { getStaffSession, staffSession } from './api'
 import StaffCategories from './staff-categories'
 import StaffBranches from './staff-branches'
 import ProductGallery from './product-gallery'
+import maryDetallesLogo from './assets/mary-detalles-logo.png'
 import { browse, login, manage, rows, useResource } from './commerce-api'
 
 const base = '#/gestion'
@@ -31,7 +32,7 @@ function SignIn({ signedIn }) {
   }
   return <div className="md md-staff-login">
     <main className="md-card md-form">
-      <a className="md-logo" aria-label="Mary Detalles, inicio" href="#/tienda"><span>Mary</span>Detalles</a>
+      <a className="md-logo" aria-label="Mary Detalles, inicio" href="#/tienda"><img src={maryDetallesLogo} width="112" height="77" alt="" /></a>
       <h1>Gestión comercial</h1>
       <form onSubmit={submit} className="md-form-grid">
         <label className="md-wide">Usuario<input name="username" autoComplete="username" required /></label>
@@ -512,7 +513,7 @@ export default function Staff({ path }) {
   const admin = user.usuario.rol === 'administrador'
   return <div className="md">
     <header className="md-staff-header"><div className="md-container">
-      <div className="md-staff-top"><a className="md-logo" href={base} aria-label="Mary Detalles, gestión comercial"><span>Mary</span>Detalles</a>
+      <div className="md-staff-top"><a className="md-logo" href={base} aria-label="Mary Detalles, gestión comercial"><img src={maryDetallesLogo} width="90" height="62" alt="" /></a>
         <strong>Gestión comercial</strong><div className="md-actions">
           <span>{user.usuario.username} · {admin ? 'Administrador' : 'Vendedor'}</span>
           <button type="button" className="md-button md-outline" onClick={() => updateUser(null)}>Cerrar sesión</button>
