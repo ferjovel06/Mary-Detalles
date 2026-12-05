@@ -31,11 +31,46 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
+supabase_database_url = os.getenv("SUPABASE_DATABASE_URL")
+database_url = supabase_database_url or os.environ["DATABASE_URL"]
 DATABASES = {
-    "default": dj_database_url.parse(os.environ["DATABASE_URL"], conn_max_age=60, conn_health_checks=True),
+    "default": dj_database_url.parse(
+        database_url, conn_max_age=60, conn_health_checks=True,
+    ),
 }
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
-    raise ImproperlyConfigured("DATABASE_URL debe apuntar a PostgreSQL.")
+    raise ImproperlyConfigured("La base de producción debe usar PostgreSQL.")
+
+if supabase_database_url:
+    options = DATABASES["default"].setdefault("OPTIONS", {})
+    if options.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+        options["sslmode"] = "require"
+
+storage_options = {
+    "bucket_name": os.getenv("SUPABASE_STORAGE_BUCKET"),
+    "endpoint_url": os.getenv("SUPABASE_STORAGE_ENDPOINT"),
+    "region_name": os.getenv("SUPABASE_STORAGE_REGION"),
+    "access_key": os.getenv("SUPABASE_STORAGE_ACCESS_KEY_ID"),
+    "secret_key": os.getenv("SUPABASE_STORAGE_SECRET_ACCESS_KEY"),
+}
+if any(storage_options.values()):
+    if not all(storage_options.values()):
+        raise ImproperlyConfigured("Completá las cinco variables SUPABASE_STORAGE_*.")
+    if urlsplit(storage_options["endpoint_url"]).scheme != "https":
+        raise ImproperlyConfigured("SUPABASE_STORAGE_ENDPOINT debe usar HTTPS.")
+
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                **storage_options,
+                "addressing_style": "path",
+                "signature_version": "s3v4",
+                "default_acl": None,
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
 INSTALLED_APPS = [*INSTALLED_APPS, "corsheaders"]  # noqa: F405
 MIDDLEWARE = [
