@@ -86,6 +86,7 @@ class CatalogTests(APITestCase):
                 "id": self.branch.pk, "slug": self.branch.slug, "nombre": self.branch.nombre,
                 "direccion": self.branch.direccion, "horario": self.branch.horario,
                 "telefono": self.branch.telefono, "mapa_url": self.branch.mapa_url,
+                "foto_url": self.branch.foto_url,
             },
         })
         for product in (self.inactive_product, self.closed_branch_product):

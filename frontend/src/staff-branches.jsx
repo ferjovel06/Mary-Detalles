@@ -1,5 +1,5 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { manage, rows, useResource } from './commerce-api'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { manage, photoSource, rows, useResource } from './commerce-api'
 import { mapLink, mapPosition } from './branch-map'
 
 const path = 'sucursales/'
@@ -11,18 +11,29 @@ function BranchForm({ branch, onSaved }) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [mapUrl, setMapUrl] = useState(branch?.mapa_url ?? '')
+  const [photoUrl, setPhotoUrl] = useState(branch?.foto_url ?? '')
+  const [preview, setPreview] = useState('')
   const position = useMemo(() => mapPosition(mapUrl), [mapUrl])
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
 
   async function save(event) {
     event.preventDefault()
     const form = event.currentTarget
     const fields = new FormData(form)
-    const data = { ...Object.fromEntries(fields), activa: fields.has('activa') }
+    const hasPhoto = Boolean(fields.get('foto')?.name)
+    const active = fields.has('activa')
+    if (!hasPhoto) fields.delete('foto')
+    fields.set('foto_url', photoUrl)
+    fields.set('activa', String(active))
+    const data = hasPhoto ? fields : { ...Object.fromEntries(fields), activa: active }
     setBusy(true)
     setError('')
     setSaved('')
     try {
-      await manage(branch ? path + branch.id + '/' : path, {
+      const result = await manage(branch ? path + branch.id + '/' : path, {
         method: branch ? 'PATCH' : 'POST',
         data,
       })
@@ -30,6 +41,9 @@ function BranchForm({ branch, onSaved }) {
         form.reset()
         setMapUrl('')
       }
+      form.elements.foto.value = ''
+      setPreview('')
+      setPhotoUrl(branch ? result.foto_url : '')
       setSaved(branch ? 'Cambios guardados.' : 'Sucursal registrada.')
       onSaved?.()
     } catch (problem) {
@@ -42,9 +56,20 @@ function BranchForm({ branch, onSaved }) {
   return <form className="md-card md-form" onSubmit={save}>
     <h2>{branch ? 'Editar sucursal' : 'Nueva sucursal'}</h2>
     <label>Nombre<input name="nombre" required maxLength={120} defaultValue={branch?.nombre} /></label>
-    <label>Dirección<input name="direccion" required maxLength={255} defaultValue={branch?.direccion} /></label>
-    <label>Horario<input name="horario" required maxLength={200} defaultValue={branch?.horario} /></label>
-    <label>Teléfono<input name="telefono" type="tel" required maxLength={25} defaultValue={branch?.telefono} /></label>
+    <label>Dirección<input name="direccion" maxLength={255} defaultValue={branch?.direccion} /></label>
+    <label>Horario<input name="horario" maxLength={200} defaultValue={branch?.horario} /></label>
+    <label>Teléfono<input name="telefono" type="tel" maxLength={25} defaultValue={branch?.telefono} /></label>
+    <fieldset className="md-location-field" disabled={busy}>
+      <legend>Foto de la sucursal</legend>
+      {(preview || photoUrl) && <img src={preview || photoSource(photoUrl)} width="200" alt="Vista previa de la sucursal" />}
+      <label>Seleccionar foto<input name="foto" type="file" accept="image/jpeg,image/png,image/webp"
+        onChange={event => {
+          const file = event.target.files[0]
+          setPreview(file ? URL.createObjectURL(file) : '')
+        }} /></label>
+      <small>JPG, PNG o WebP · Hasta 5 MB</small>
+      {photoUrl && <button type="button" className="md-button md-outline" onClick={() => setPhotoUrl('')}>Quitar foto guardada</button>}
+    </fieldset>
     <fieldset className="md-location-field">
       <legend>Ubicación (opcional)</legend>
       <p>Acercá el mapa y tocá el punto exacto de la sucursal.</p>
