@@ -42,31 +42,23 @@ El precio final, la disponibilidad y la confirmación de pedidos se coordinarán
 | --- | --- |
 | Frontend | React · JavaScript · HTML · CSS · Vite |
 | Backend y API | Python · Django · Django REST Framework (DRF) |
-| Base de datos | PostgreSQL en Supabase |
-| Autenticación | Supabase Auth |
-| Fotografías de productos | Supabase Storage |
-| Documentación de la API | OpenAPI · drf-spectacular · Swagger UI |
+| Base de datos | PostgreSQL en producción y Docker · SQLite para desarrollo sin Docker |
+| Autenticación | Django · JWT para la API |
+| Fotografías de productos y sucursales | Supabase Storage en producción, cuando está configurado |
+| Documentación de la API | OpenAPI · Swagger UI |
 | Desarrollo | uv · Node.js · npm · ESLint |
 | Diseño y colaboración | Figma · Git |
 
 ## Arquitectura
 
-React presentará el catálogo y el panel interno. Django y DRF expondrán la API y centralizarán las validaciones, los permisos por rol y sucursal, las aprobaciones de precios y el registro de operaciones.
+React presenta el catálogo y el panel interno. Django gestiona el inicio de sesión y los permisos. La API en Render puede conectarse a PostgreSQL y al bucket de fotografías de Supabase.
 
 ```mermaid
 flowchart LR
-    React -->|Solicitudes con token|API[Django + DRF]
-    React -->|Inicio de sesión|Auth[Supabase Auth]
-    API -->|Validación de tokens|Auth
-    API --> DB[PostgreSQL en Supabase]
+    React --> API[Django y DRF en Render]
+    API --> DB[PostgreSQL]
     API --> Storage[Supabase Storage]
 ```
-
-Supabase Auth gestionará el inicio de sesión y las sesiones. Django validará los tokens recibidos y comprobará los permisos antes de ejecutar las operaciones de la API. Las operaciones sobre las fotografías se gestionarán desde el backend mediante Supabase Storage.
-
-La administración de cuentas y roles se realizará mediante operaciones autorizadas del backend. Las credenciales privilegiadas de Supabase se configurarán en el servidor mediante variables de entorno.
-
-La integración de DRF, Supabase y Swagger está pendiente. Actualmente el repositorio contiene las bases de Django y React, y Django utiliza SQLite para el arranque local.
 
 ## Ejecución local
 
@@ -100,7 +92,7 @@ python manage.py runserver
 
 Disponible en **http://127.0.0.1:8000/**.
 
-Estos pasos permiten ejecutar la base actual con SQLite. Cuando se integre Supabase, se incorporarán al repositorio las dependencias y la configuración de PostgreSQL, Auth y Storage, junto con las instrucciones para definir sus variables de entorno.
+Estos pasos usan SQLite para desarrollo sin Docker. Docker Compose usa su propio PostgreSQL local.
 
 ### 2. Iniciar el frontend
 
@@ -138,11 +130,62 @@ npm run build
 
 </details>
 
+## Migración de producción a Supabase
+
+1. Creá un proyecto de Supabase para Mary Detalles. Desactivá la **Data API** antes de importar las tablas del CRM. Django se conecta directamente a PostgreSQL y aplica los permisos de la aplicación.
+2. En **Connect**, copiá la URL del **Session pooler** (puerto 5432). Creá el bucket privado `mary-detalles-media` y habilitá el acceso S3 en **Storage → Configuration**.
+3. Exportá la base que contiene los datos vigentes. Si esos datos están en Render, respaldá desde su URL externa antes de cambiar el despliegue. Si están en Docker, exportá el servicio `db`. Durante la copia final pausá las escrituras para que no se pierdan registros nuevos.
+
+Desde PowerShell, con Docker disponible, este ejemplo copia PostgreSQL de Render a un proyecto Supabase con el esquema `public` vacío. Elegí en Supabase una versión de PostgreSQL igual o superior a la del origen y usá la imagen de la versión de destino. El ejemplo usa PostgreSQL 17.
+
+```powershell
+$pgImage = 'postgres:17-alpine'
+$backupDir = (New-Item -ItemType Directory -Path (Join-Path $env:TEMP "mary-detalles-$(Get-Date -Format yyyyMMdd-HHmmss)")).FullName
+$env:SOURCE_DB_URL = [System.Net.NetworkCredential]::new('', (Read-Host 'External Database URL de Render' -AsSecureString)).Password
+$env:TARGET_DB_URL = [System.Net.NetworkCredential]::new('', (Read-Host 'URL del Session pooler de Supabase' -AsSecureString)).Password
+
+try {
+    docker run --rm -e SOURCE_DB_URL -e PGSSLMODE=require `
+        --mount "type=bind,source=$backupDir,target=/backup" $pgImage `
+        sh -ec 'pg_dump --dbname="$SOURCE_DB_URL" --schema=public --format=custom -f /backup/marydetalles.dump'
+    if ($LASTEXITCODE -ne 0) { throw 'Falló el respaldo de origen.' }
+
+    docker run --rm -e TARGET_DB_URL -e PGSSLMODE=require `
+        --mount "type=bind,source=$backupDir,target=/backup" $pgImage `
+        sh -ec 'pg_restore --list /backup/marydetalles.dump > /backup/full.list; sed -E "/^[0-9]+; [0-9]+ [0-9]+ (SCHEMA - public|COMMENT - SCHEMA public)( |$)/s/^/;/" /backup/full.list > /backup/restore.list; pg_restore --dbname="$TARGET_DB_URL" --use-list=/backup/restore.list --no-owner --no-privileges --single-transaction /backup/marydetalles.dump'
+    if ($LASTEXITCODE -ne 0) { throw 'Falló la restauración en Supabase.' }
+} finally {
+    Remove-Item Env:SOURCE_DB_URL, Env:TARGET_DB_URL -ErrorAction SilentlyContinue
+}
+```
+
+Si el origen es Docker, reemplazá el comando de respaldo de Render por estos dos comandos para guardar el mismo `marydetalles.dump`. Usá el mismo procedimiento de restauración.
+
+```powershell
+docker compose exec -T db pg_dump -U marydetalles -d marydetalles -n public -Fc -f /tmp/marydetalles.dump
+docker compose cp db:/tmp/marydetalles.dump "$backupDir/marydetalles.dump"
+```
+
+Las fotos se copian por separado. Copiá el directorio con `docker compose cp backend:/app/media/catalogo "$backupDir/catalogo"` y subí sus archivos al prefijo `catalogo/` del bucket privado. Conservá los nombres y las extensiones para que las URLs existentes de Django puedan abrir las fotos. Si también subiste fotos desde Render, recuperá esos archivos mientras el servicio todavía los tenga.
+
+En **Environment** del servicio `mary-detalles-api` configurá estas variables después de importar y verificar los datos y las fotos:
+
+| Variable | Valor |
+| --- | --- |
+| `SUPABASE_DATABASE_URL` | URL del Session pooler de Supabase con la contraseña de la base |
+| `SUPABASE_STORAGE_BUCKET` | `mary-detalles-media` |
+| `SUPABASE_STORAGE_ENDPOINT` | Endpoint HTTPS de S3 indicado en Supabase |
+| `SUPABASE_STORAGE_REGION` | Región indicada en la configuración S3 |
+| `SUPABASE_STORAGE_ACCESS_KEY_ID` | Access Key ID generado en Supabase |
+| `SUPABASE_STORAGE_SECRET_ACCESS_KEY` | Secret Access Key generado en Supabase |
+
+Publicá la versión con esta configuración y verificá login, conteos de leads/productos/promociones, lectura de una foto migrada y subida de una foto nueva. Render aplica las migraciones de Django al iniciar. La configuración de Render conserva la conexión anterior en `DATABASE_URL`. Podés revertir el cambio quitando `SUPABASE_DATABASE_URL` y las cinco variables de Storage mientras la base original siga disponible. Los registros escritos en Supabase después del cambio requieren una copia aparte antes de revertir.
+
 ## Documentación
 
 El README reunirá la presentación del proyecto, el equipo, la arquitectura, las instrucciones de ejecución y las convenciones de trabajo.
 
-La API se documentará con **OpenAPI**, utilizando **drf-spectacular** para generar el esquema y **Swagger UI** para consultar y probar los endpoints. Cada endpoint deberá describir su propósito, parámetros, datos de entrada, respuestas, autenticación y permisos requeridos. El enlace a Swagger se agregará cuando esté configurado.
+El contrato OpenAPI de la API se puede consultar y probar en [Swagger UI de Mary Detalles](https://mary-detalles-api.onrender.com/api/docs/).
 
 Los diseños y flujos de navegación se mantendrán en Figma. Las tareas, responsables y avances se registrarán en el tablero del backlog.
 
