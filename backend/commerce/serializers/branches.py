@@ -4,6 +4,7 @@ from django.utils.text import slugify
 from rest_framework import serializers
 
 from commerce.models.branches import Sucursal
+from commerce.services.branches import normalize_branch_phone, normalize_hours
 from commerce.services.images import PHOTO_URL_PREFIX, store_catalog_photo, validate_uploaded_photo
 
 
@@ -20,6 +21,12 @@ class AdminBranchSerializer(serializers.ModelSerializer):
         model = Sucursal
         fields = (*SucursalPublicaSerializer.Meta.fields, "activa", "foto")
         read_only_fields = ("slug",)
+
+    def validate_horario(self, value):
+        return normalize_hours(value)
+
+    def validate_telefono(self, value):
+        return normalize_branch_phone(value)
 
     def save_with_photo(self, save, validated_data):
         photo = validated_data.pop("foto", None)
