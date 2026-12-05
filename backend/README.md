@@ -19,6 +19,25 @@ Por ejemplo, `Sucursal` y `PerfilSucursal` se definen en `commerce/models/branch
 
 `commerce/catalog.py` conserva únicamente la importación del validador de fotos que utiliza la migración inicial. Su implementación está en `commerce/validators/catalog.py`. Este enlace permite mantener intactas las migraciones existentes.
 
+## Cargar los datos de ejemplo de Figma
+
+Desde la raíz del repositorio, para actualizar y poblar la base de Docker:
+
+```powershell
+docker compose up -d --build
+docker compose exec backend python manage.py migrate --noinput
+docker compose exec backend python manage.py cargar_demo_figma
+```
+
+Para SQLite local, con el entorno del backend activado:
+
+```powershell
+python backend/manage.py migrate
+python backend/manage.py cargar_demo_figma
+```
+
+La carga agrega sucursales, categorías, productos y promociones demostrativas. Completa campos vacíos con datos ficticios identificados y actualiza las imágenes de ejemplo de la carga anterior cuando hay versiones de mayor resolución. Conserva las fotos subidas por el usuario y los datos de contacto que ya estaban registrados.
+
 ## Verificación
 
 Desde la raíz del repositorio, con el entorno del backend activado:
