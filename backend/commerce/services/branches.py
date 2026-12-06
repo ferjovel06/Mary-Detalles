@@ -33,3 +33,24 @@ def normalize_branch_phone(value):
         local = digits[-8:]
         return f"+505 {local[:4]} {local[4:]}"
     return value.strip()
+
+
+def format_weekly_hours(hours):
+    """Group consecutive days that share opening and closing times."""
+    groups = []
+    for hour in hours:
+        if groups and groups[-1][-1].dia + 1 == hour.dia and (
+            groups[-1][-1].apertura, groups[-1][-1].cierre
+        ) == (hour.apertura, hour.cierre):
+            groups[-1].append(hour)
+        else:
+            groups.append([hour])
+
+    labels = []
+    for group in groups:
+        first, last = group[0], group[-1]
+        days = first.get_dia_display()
+        if first.dia != last.dia:
+            days += " a " + last.get_dia_display().lower()
+        labels.append(f"{days} · {first.apertura:%H:%M}–{first.cierre:%H:%M}")
+    return "; ".join(labels)

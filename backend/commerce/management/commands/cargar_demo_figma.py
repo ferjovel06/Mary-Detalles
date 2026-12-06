@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from hashlib import sha256
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from commerce.models import Categoria, Producto, Promocion, Sucursal
+from commerce.models import Categoria, HorarioSucursal, Producto, Promocion, Sucursal
 from commerce.services.branches import normalize_branch_phone, normalize_hours
 from commerce.services.images import PHOTO_URL_PREFIX, validate_uploaded_photo
 
@@ -159,6 +159,13 @@ class Command(BaseCommand):
                 setattr(branch, field, value)
             if pending:
                 branch.save(update_fields=list(pending))
+            if created:
+                opening, closing = BRANCH_DEMO_CONTACTS[slug]["horario"].split(" · ")[1].split("–")
+                HorarioSucursal.objects.bulk_create([
+                    HorarioSucursal(sucursal=branch, dia=day, apertura=time.fromisoformat(opening),
+                                    cierre=time.fromisoformat(closing))
+                    for day in range(6)
+                ])
             branches[slug] = branch
             counts["sucursales"] += created
 

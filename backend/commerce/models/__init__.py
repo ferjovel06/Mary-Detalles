@@ -1,4 +1,4 @@
-from commerce.models.branches import PerfilSucursal, Sucursal
+from commerce.models.branches import HorarioSucursal, PerfilSucursal, Sucursal
 from commerce.models.catalog import Producto
 from commerce.models.categories import Categoria
 from commerce.models.contact import MensajeContacto
@@ -10,6 +10,7 @@ from commerce.models.quotes import ObservacionSolicitud, SolicitudCotizacion
 __all__ = [
     "CambioCatalogo",
     "Categoria",
+    "HorarioSucursal",
     "MensajeContacto",
     "ObservacionSolicitud",
     "PerfilCliente",
