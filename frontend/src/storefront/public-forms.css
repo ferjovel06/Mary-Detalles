@@ -1,0 +1,156 @@
+.md-storefront .md-customer-access {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.3vw, 2rem);
+  margin-block: clamp(1rem, 2.25vw, 2rem);
+  min-height: clamp(560px, 50.5vw, 728px);
+}
+.md-storefront .md-customer-register { min-height: clamp(640px, 57.2vw, 824px); }
+.md-access-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff0f5;
+}
+.md-access-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md-access-presentation {
+  position: relative;
+  z-index: 1;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+.md-access-presentation h2 { font-size: clamp(1.3rem, 2.3vw, 2rem); }
+.md-access-presentation p { max-width: 27ch; }
+.md-customer-register .md-access-art > img {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  object-position: center bottom;
+}
+.md-storefront .md-access-form,
+.md-storefront .md-contact-form {
+  display: flex;
+  flex-direction: column;
+  background: #fffbfd;
+  border-color: #eae3ee;
+}
+.md-storefront .md-access-form { padding: clamp(1.25rem, 3vw, 2.5rem); }
+.md-storefront .md-access-form h1 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+}
+.md-access-description { max-width: 32ch; margin: 0 0 1.5rem; }
+.md-access-fields, .md-contact-form { gap: 1rem; }
+.md-access-fields { display: grid; }
+.md-customer-access:not(.md-customer-register) .md-access-fields { gap: clamp(1rem, 2.5vw, 2rem); }
+.md-storefront .md-access-field label, .md-storefront .md-contact-form label { font-size: .875rem; }
+.md-storefront .md-access-field label { margin-bottom: .3rem; }
+.md-access-input { display: block; position: relative; }
+.md-access-input > img {
+  position: absolute;
+  inset: 50% auto auto 1rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.md-storefront .md-access-input input { padding-inline: 3rem; min-height: 48px; }
+.md-storefront .md-password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.md-access-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  margin-top: 1rem;
+  font-size: .875rem;
+}
+.md-storefront .md-access-options label { display: flex; align-items: center; font-size: inherit; }
+.md-storefront .md-access-options input { width: auto; height: auto; margin: 0; accent-color: var(--md-violet); }
+.md-storefront .md-access-form .md-access-submit { width: 100%; margin-top: clamp(1rem, 4vw, 3.5rem); }
+.md-access-switch { margin: clamp(1rem, 3vw, 2.5rem) 0 0; text-align: center; font-size: .875rem; }
+.md-access-switch a { margin-left: .3rem; }
+.md-storefront .md-contact-page .md-hero { min-height: clamp(145px, 11.1vw, 176px); }
+.md-storefront .md-contact-page .md-hero-copy { width: min(100%, 34rem); }
+.md-storefront .md-contact-page .md-hero-art { inset-inline-start: 66%; }
+.md-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: clamp(1rem, 2.3vw, 2rem);
+  align-items: start;
+  margin-top: clamp(1.25rem, 3vw, 2.25rem);
+}
+.md-contact-channels { display: grid; gap: 1rem; }
+.md-storefront .md-contact-channel {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.7rem 1fr auto;
+  align-items: center;
+  gap: .9rem;
+  min-height: 96px;
+  background: #fff0f5;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: 1rem 1.35rem;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.md-contact-channel:hover { border-color: #dccfe3; }
+.md-contact-channel strong, .md-contact-channel small { display: block; }
+.md-contact-channel small { margin-top: .25rem; line-height: 1.4; }
+.md-storefront .md-contact-form h2 { margin: 0; font-size: 1.24rem; }
+.md-storefront .md-contact-form button { width: 100%; margin: 0; }
+.md-contact-branches h2 { display: flex; align-items: center; gap: .75rem; }
+.md-storefront .md-contact-branch {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: 1rem;
+  padding: .8rem;
+}
+.md-storefront .md-contact-branch > .md-photo { height: 100%; min-height: 150px; object-fit: cover; border-radius: 10px; }
+.md-contact-branch > div:not(.md-photo) { display: flex; flex-direction: column; min-width: 0; }
+.md-contact-branch h3 { margin: 0 0 .5rem; }
+.md-contact-branch dl { margin: 0 0 .75rem; font-size: .875rem; }
+.md-contact-branch dl > div { display: flex; align-items: flex-start; gap: .4rem; }
+.md-contact-branch dd { margin: 0; overflow-wrap: anywhere; }
+.md-contact-branch dt img { display: block; width: 1rem; height: auto; }
+.md-contact-branch .md-button { margin-top: auto; white-space: normal; }
+.md-contact-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  .md-storefront .md-customer-access, .md-contact-grid { grid-template-columns: minmax(0, 1fr); }
+  .md-storefront .md-customer-access { min-height: 0; }
+  .md-storefront .md-contact-page .md-hero-art { inset-inline-start: 36%; }
+  .md-access-art > img { max-height: 300px; }
+  .md-customer-register .md-access-art > img { max-height: 255px; }
+}
+@media (max-width: 420px) {
+  .md-storefront .md-contact-branch { grid-template-columns: minmax(0, 1fr); }
+  .md-storefront .md-contact-branch > .md-photo { max-height: 190px; }
+}

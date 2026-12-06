@@ -10,6 +10,7 @@ from commerce.views.catalog import (
     StaffProductPhotoView,
 )
 from commerce.views.categories import AdminCategoryDetail, AdminCategoryList, PublicCategoryList
+from commerce.views.contact import PublicContactCreate
 from commerce.views.customers import (
     CustomerLoginView,
     CustomerProfileView,
@@ -37,6 +38,7 @@ urlpatterns = [
     path("productos/", PublicProductListView.as_view(), name="catalogo-publico"),
     path("productos/<int:pk>/", PublicProductDetailView.as_view(), name="producto-publico"),
     path("fotos/<str:filename>/", catalog_photo, name="foto-catalogo"),
+    path("contacto/", PublicContactCreate.as_view(), name="crear-mensaje-contacto"),
     path("cotizaciones/", PublicQuoteCreate.as_view(), name="crear-cotizacion"),
     path("clientes/registro/", CustomerSignupView.as_view(), name="cliente-registro"),
     path("clientes/sesion/", CustomerLoginView.as_view(), name="cliente-sesion"),
