@@ -78,6 +78,38 @@
         }
       }
     },
+    "/api/vendedores/": {
+      "get": {
+        "summary": "Listar vendedores disponibles para asignar leads",
+        "description": "Solo para administradores del CRM. Devuelve los nombres de usuario de los vendedores activos.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendedores disponibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o sin token"
+          },
+          "403": {
+            "description": "Se requiere el rol de administrador del CRM"
+          }
+        }
+      }
+    },
     "/api/leads/": {
       "get": {
         "tags": [

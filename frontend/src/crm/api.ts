@@ -115,6 +115,11 @@ export const api = {
     if (!['vendedor','admin'].includes(username) || password !== 'demo') throw new Error('Usuario o contraseña incorrectos.')
     return { access: 'demo', usuario: { username, rol: username === 'admin' ? 'administrador' : 'vendedor' } }
   },
+  async sellers() {
+    if (!demo) return request<string[]>('/vendedores/')
+    if (demoUser().rol !== 'administrador') throw new Error('Se requiere el rol de administrador del CRM.')
+    return ['vendedor']
+  },
   async list(filters: Filters) {
     if (!demo) return request<Lead[]>('/leads/?'+new URLSearchParams(filters))
     const q = filters.q.trim().toLowerCase()

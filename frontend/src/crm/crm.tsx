@@ -90,6 +90,23 @@ function Results({filters,returnTo}:{filters:Filters;returnTo:string}) {
     <tbody>{data.map(item=><tr key={item.id}><td><a href={'#' + withReturn('/leads/'+item.id, returnTo)}>{item.nombre}</a></td><td>{item.interes}</td><td>{label(item.fuente)}</td><td>{badge(item.estado)}</td><td>{formatDate(item.creado_en)}</td></tr>)}</tbody></table></div>
 }
 
+function SellerAssignment({current, error}: {current: string | null; error?: string}) {
+  const {data, error: loadingError, retry} = useData(api.sellers)
+  const [selected, setSelected] = useState(current ?? '')
+
+  return <div>
+    <FormField label="Usuario vendedor (opcional)" error={error}>
+      <select name="asignado_a" value={selected} onChange={event => setSelected(event.target.value)} disabled={!data}>
+        <option value="">Sin asignar</option>
+        {current && !data?.includes(current) && <option value={current}>{current} (asignación actual)</option>}
+        {data?.map(username => <option key={username} value={username}>{username}</option>)}
+      </select>
+    </FormField>
+    {!data && !loadingError && <p role="status">Cargando vendedores…</p>}
+    {loadError(loadingError, retry)}
+  </div>
+}
+
 function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}) {
   const [feedback,setFeedback] = useState(emptyFeedback)
   const [busy,setBusy] = useState(false)
@@ -100,7 +117,7 @@ function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}
     const input: Input = {nombre:value('nombre'),correo:value('correo'),telefono:value('telefono'),interes:value('interes'),
       fuente:value('fuente') as Input['fuente'],mensaje:value('mensaje')}
     const assignee = value('asignado_a') || null
-    if (admin && assignee !== (lead?.asignado_a ?? null)) input.asignado_a = assignee
+    if (admin && values.has('asignado_a') && assignee !== (lead?.asignado_a ?? null)) input.asignado_a = assignee
     const required = ['nombre', 'correo', 'telefono', 'interes'] as const
     const missing = required.filter(field => !input[field])
     if (missing.length) {
@@ -119,7 +136,7 @@ function Editor({lead,admin,returnTo}:{lead?:Lead;admin:boolean;returnTo:string}
       <FormField label="Teléfono" error={feedback.fields.telefono}><input name="telefono" type="tel" required maxLength={25} defaultValue={lead?.telefono}/></FormField>
       <FormField label="Interés" error={feedback.fields.interes}><input name="interes" required maxLength={200} defaultValue={lead?.interes}/></FormField>
       <FormField label="Fuente" error={feedback.fields.fuente}><select name="fuente" defaultValue={lead?.fuente || 'web'}>{options(fuentes)}</select></FormField>
-      {admin && <FormField label="Usuario vendedor (opcional)" error={feedback.fields.asignado_a}><input name="asignado_a" maxLength={150} defaultValue={lead?.asignado_a ?? ''}/></FormField>}
+      {admin && <SellerAssignment current={lead?.asignado_a ?? null} error={feedback.fields.asignado_a}/>}
       <FormField label="Mensaje (opcional)" error={feedback.fields.mensaje} wide><textarea name="mensaje" rows={4} maxLength={2000} defaultValue={lead?.mensaje}/></FormField>
       <div className="wide">{notice(feedback.message)}<button disabled={busy}>{busy?'Guardando…':'Guardar lead'}</button></div>
     </form></>
