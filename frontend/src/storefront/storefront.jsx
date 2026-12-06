@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { browse, customerSession, getCustomerSession, photoSource, rows, useResource } from '../shared/commerce-api'
 import CustomerPortal from './customer-portal'
+import Contact from './contact'
 import { embeddedMap } from '../shared/branch-map'
 
 import { homeCategoryIcons, promotionArt, storefrontArt, storefrontIcons } from './storefront-art'
@@ -60,7 +61,7 @@ function Footer({ branches }) {
   return <footer className="md-footer"><div className="md-container">
     <div className="md-footer-grid">
       <div><h2>Mary Detalles</h2><p>Regalos inolvidables, hechos para ti.</p></div>
-      <div><strong>Contacto</strong><p><a href={link('/contacto')}>Contacta a una sucursal</a></p></div>
+      <div><strong>Contacto</strong><p><a href={link('/contacto')}>Contáctanos</a></p></div>
       <div><strong>Visítanos en Nicaragua</strong>
         <p>{branches.length ? branches.map(branch => <a key={branch.id} href={link('/sucursales/' + branch.slug)}>{branch.nombre}</a>)
           : <a href={link('/sucursales')}>Sucursales</a>}</p></div>
@@ -379,7 +380,7 @@ function formatOfferDate(start, end) {
   return date.formatRange(new Date(start), new Date(end))
 }
 
-function BranchInfo({ branch, compact = false, overview = false }) {
+function BranchInfo({ branch, overview = false }) {
   const fields = [
     ['Dirección', branch.direccion, storefrontIcons.branchAddress],
     ['Horario', branch.horario, storefrontIcons.branchHours],
@@ -391,7 +392,7 @@ function BranchInfo({ branch, compact = false, overview = false }) {
   const destination = whatsapp(branch, message)
   return <div className="md-branch-info">
     <h2>{overview ? <a className="md-branch-name" href={branchHref}>{city}</a>
-      : compact ? branch.nombre : 'Información de la sucursal'}</h2>
+      : 'Información de la sucursal'}</h2>
     <dl>{fields.map(([label, value, icon]) => <div key={label}>
       <dt>{overview && <img src={icon} alt="" />}{label}</dt>
       <dd>{value}</dd>
@@ -404,13 +405,12 @@ function BranchInfo({ branch, compact = false, overview = false }) {
     </div> :
     <div className="md-actions">
       <WhatsApp branch={branch} message={message}>Consultar por WhatsApp</WhatsApp>
-      {compact && <a className="md-button" href={branchHref}>Ver sucursal</a>}
-      {!compact && <a className="md-button" href={link('/catalogo', { sucursal: branch.slug })}>Ver catálogo de esta sucursal</a>}
+      <a className="md-button" href={link('/catalogo', { sucursal: branch.slug })}>Ver catálogo de esta sucursal</a>
     </div>}
   </div>
 }
 
-function Branches({ resource, slug, contact }) {
+function Branches({ resource, slug }) {
   const branches = rows(resource.data)
   const branch = branches.find(item => item.slug === slug)
   if (slug && branch) {
@@ -432,22 +432,20 @@ function Branches({ resource, slug, contact }) {
       </div></section>}
     </>
   }
-  return <div className={contact ? undefined : 'md-branches-page md-illustrated-page'}>
-    <Hero title={contact ? 'Contacto' : 'Visítanos en nuestras sucursales'}
-      photo={contact ? undefined : storefrontArt.storefrontArtwork}
-      subtitle={<>Te esperamos para ayudarte a encontrar el detalle perfecto.
-        {!contact && <><br />Confirma los datos de tu sucursal antes de visitarnos.</>}</>} />
-    {!contact && <h1 className="md-overview-mobile-title">Nuestras sucursales</h1>}
+  return <div className="md-branches-page md-illustrated-page">
+    <Hero title="Visítanos en nuestras sucursales" photo={storefrontArt.storefrontArtwork}
+      subtitle={<>Te esperamos para ayudarte a encontrar el detalle perfecto.<br />Confirma los datos de tu sucursal antes de visitarnos.</>} />
+    <h1 className="md-overview-mobile-title">Nuestras sucursales</h1>
     <section className="md-section">
       <div className="md-branch-section-heading">
         <h2>Nuestras sucursales en Nicaragua</h2>
       </div>
       <Feedback resource={resource} empty={(slug && 'No encontramos esta sucursal.') || (!branches.length && 'Aún no hay sucursales disponibles.')}>
         <div className="md-branch-list">{branches.map(item => <article className="md-card" key={item.id}>
-          {!contact && <div className="md-branch-card-photo">
+          <div className="md-branch-card-photo">
             <Photo key={item.foto_url} url={item.foto_url} alt={'Foto de referencia de la sucursal ' + item.nombre} />
-          </div>}
-          <BranchInfo branch={item} compact overview={!contact} />
+          </div>
+          <BranchInfo branch={item} overview />
         </article>)}</div>
       </Feedback>
       {slug && <a href={link('/sucursales')}>Ver todas las sucursales</a>}
@@ -576,7 +574,14 @@ export default function Storefront({ path, search }) {
   else if (page === '/catalogo') content = <Catalog key={search} search={search} branches={rows(branches.data)} />
   else if (page === '/categorias') content = <Categories />
   else if (page === '/promociones') content = <Promotions />
-  else if (page === '/sucursales' || page === '/contacto') content = <Branches resource={branches} contact={page === '/contacto'} />
+  else if (page === '/sucursales') content = <Branches resource={branches} />
+  else if (page === '/contacto') {
+    const items = rows(branches.data)
+    const channel = items.map(item => whatsapp(item, 'Hola, Mary Detalles. Quisiera hacer una consulta.')).find(Boolean)
+    const contactPhone = channel && new URL(channel).pathname.slice(1)
+    content = <Contact resource={branches} branches={items} whatsapp={channel}
+      phone={contactPhone && 'tel:+' + contactPhone} Hero={Hero} Photo={Photo} Feedback={Feedback} />
+  }
   else if (page === '/cotizar') content = <Quote key={search} resource={branches} search={search} customer={customer?.cliente} />
   else if (['/cuenta', '/ingresar', '/registro'].includes(page)) {
     content = <CustomerPortal page={page} session={customer} update={updateCustomer} />

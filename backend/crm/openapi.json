@@ -448,6 +448,66 @@
         }
       }
     },
+    "/api/comercio/contacto/": {
+      "post": {
+        "summary": "Enviar un mensaje de contacto",
+        "description": "Guarda el mensaje para que el equipo lo consulte en Django Admin.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nombre",
+                  "correo",
+                  "mensaje"
+                ],
+                "properties": {
+                  "nombre": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "correo": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  },
+                  "mensaje": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensaje recibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nombre, correo o mensaje inválido"
+          }
+        }
+      }
+    },
     "/api/comercio/sucursales/": {
       "get": {
         "tags": [
