@@ -1,10 +1,22 @@
 from django.db import transaction
 from django.db.models import Q
 from rest_framework import generics
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from crm.models.leads import Lead
-from crm.permissions import IsCRMUser, SELLER, get_crm_role, visible_leads
+from crm.permissions import (
+    SELLER, IsCRMAdministrator, IsCRMUser, active_sellers, get_crm_role, visible_leads,
+)
 from crm.serializers.leads import LeadFilters, LeadSerializer
+
+
+class SellerOptionsView(APIView):
+    permission_classes = [IsCRMAdministrator]
+
+    def get(self, request):
+        usernames = active_sellers().order_by("username").values_list("username", flat=True)
+        return Response(list(usernames))
 
 
 class LeadsView(generics.ListCreateAPIView):
