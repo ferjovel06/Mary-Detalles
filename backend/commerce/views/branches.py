@@ -9,13 +9,13 @@ from commerce.serializers.branches import AdminBranchSerializer, SucursalPublica
 class SucursalesPublicasView(generics.ListAPIView):
     authentication_classes = ()
     permission_classes = (AllowAny,)
-    queryset = Sucursal.objects.filter(activa=True)
+    queryset = Sucursal.objects.filter(activa=True).prefetch_related("horarios")
     serializer_class = SucursalPublicaSerializer
 
 
 class AdminBranchView:
     permission_classes = (IsCommerceAdmin,)
-    queryset = Sucursal.objects.all()
+    queryset = Sucursal.objects.prefetch_related("horarios")
     serializer_class = AdminBranchSerializer
 
 

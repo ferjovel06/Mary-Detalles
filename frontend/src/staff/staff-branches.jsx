@@ -6,6 +6,32 @@ const path = 'sucursales/'
 const href = '#/gestion/sucursales'
 const BranchMapPicker = lazy(() => import('./branch-map-picker'))
 
+const weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+
+function BranchHours({ schedule, legacy, disabled, onToggleDay, onChangeTime, onClearLegacy }) {
+  return <fieldset className="md-location-field md-branch-hours" disabled={disabled}>
+    <legend>Horario semanal</legend>
+    <p>Marcá los días de atención e indicá la hora de apertura y cierre.</p>
+    {legacy && <div className="md-branch-hours-legacy">
+      <p>Horario anterior: {legacy}. Revisá los días antes de reemplazarlo.</p>
+      <button type="button" className="md-button md-outline" onClick={onClearLegacy}>Quitar horario anterior</button>
+    </div>}
+    {weekdays.map((day, index) => {
+      const hours = schedule[index]
+      return <div key={day} className="md-branch-hours-day">
+        <label className="md-check"><input type="checkbox" checked={Boolean(hours)}
+          onChange={event => onToggleDay(index, event.target.checked)} /> {day}</label>
+        {hours && <div className="md-branch-hours-times">
+          <label>Apertura<input type="time" aria-label={'Apertura ' + day} value={hours.apertura} required
+            onChange={event => onChangeTime(index, 'apertura', event.target.value)} /></label>
+          <label>Cierre<input type="time" aria-label={'Cierre ' + day} value={hours.cierre} required
+            onChange={event => onChangeTime(index, 'cierre', event.target.value)} /></label>
+        </div>}
+      </div>
+    })}
+  </fieldset>
+}
+
 function BranchForm({ branch, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -13,11 +39,32 @@ function BranchForm({ branch, onSaved }) {
   const [mapUrl, setMapUrl] = useState(branch?.mapa_url ?? '')
   const [photoUrl, setPhotoUrl] = useState(branch?.foto_url ?? '')
   const [preview, setPreview] = useState('')
+  const [schedule, setSchedule] = useState(() => Object.fromEntries((branch?.horarios ?? []).map(day => [day.dia, day])))
+  const [scheduleChanged, setScheduleChanged] = useState(false)
+  const [legacyHours, setLegacyHours] = useState(branch?.horarios?.length ? '' : branch?.horario ?? '')
   const position = useMemo(() => mapPosition(mapUrl), [mapUrl])
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview)
   }, [preview])
+
+  function toggleDay(day, enabled) {
+    setSchedule(current => ({
+      ...current,
+      [day]: enabled ? { dia: day, apertura: '', cierre: '' } : null,
+    }))
+    setScheduleChanged(true)
+  }
+
+  function changeTime(day, field, value) {
+    setSchedule(current => ({ ...current, [day]: { ...current[day], [field]: value } }))
+    setScheduleChanged(true)
+  }
+
+  function clearLegacy() {
+    setLegacyHours('')
+    setScheduleChanged(true)
+  }
 
   async function save(event) {
     event.preventDefault()
@@ -29,6 +76,11 @@ function BranchForm({ branch, onSaved }) {
     fields.set('foto_url', photoUrl)
     fields.set('activa', String(active))
     const data = hasPhoto ? fields : { ...Object.fromEntries(fields), activa: active }
+    if (scheduleChanged) {
+      const hours = Object.values(schedule).filter(Boolean)
+      if (hasPhoto) fields.set('horarios', JSON.stringify(hours))
+      else data.horarios = hours
+    }
     setBusy(true)
     setError('')
     setSaved('')
@@ -44,6 +96,9 @@ function BranchForm({ branch, onSaved }) {
       form.elements.foto.value = ''
       setPreview('')
       setPhotoUrl(branch ? result.foto_url : '')
+      setSchedule(Object.fromEntries((branch ? result.horarios ?? [] : []).map(day => [day.dia, day])))
+      setLegacyHours(branch && !result.horarios?.length ? result.horario : '')
+      setScheduleChanged(false)
       setSaved(branch ? 'Cambios guardados.' : 'Sucursal registrada.')
       onSaved?.()
     } catch (problem) {
@@ -57,7 +112,8 @@ function BranchForm({ branch, onSaved }) {
     <h2>{branch ? 'Editar sucursal' : 'Nueva sucursal'}</h2>
     <label>Nombre<input name="nombre" required maxLength={120} defaultValue={branch?.nombre} /></label>
     <label>Dirección<input name="direccion" maxLength={255} defaultValue={branch?.direccion} /></label>
-    <label>Horario<input name="horario" maxLength={200} defaultValue={branch?.horario} /></label>
+    <BranchHours schedule={schedule} legacy={legacyHours} disabled={busy}
+      onToggleDay={toggleDay} onChangeTime={changeTime} onClearLegacy={clearLegacy} />
     <label>Teléfono<input name="telefono" type="tel" maxLength={25} defaultValue={branch?.telefono} /></label>
     <fieldset className="md-location-field" disabled={busy}>
       <legend>Foto de la sucursal</legend>

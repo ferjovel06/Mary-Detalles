@@ -264,3 +264,18 @@ body { margin: 0; }
   .md-form .md-button { white-space: normal; }
   .md-hero-large { min-height: 270px; }
 }
+
+.md-branch-hours-day {
+  display: grid;
+  grid-template-columns: minmax(7rem, .75fr) minmax(0, 1.75fr);
+  align-items: center;
+  gap: .7rem;
+  padding-block: .45rem;
+  border-bottom: 1px solid var(--md-border, #eae3ee);
+}
+.md-branch-hours-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.md-branch-hours-times input { min-width: 0; }
+.md-branch-hours-legacy { margin-bottom: .65rem; }
+@media (max-width: 600px) {
+  .md-branch-hours-day { grid-template-columns: minmax(0, 1fr); }
+}

@@ -44,7 +44,7 @@ class PublicProductMixin:
     authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = PublicProductSerializer
-    queryset = Producto.objects.select_related("sucursal", "categoria")
+    queryset = Producto.objects.select_related("sucursal", "categoria").prefetch_related("sucursal__horarios")
 
     def get_queryset(self):
         return super().get_queryset().filter(activo=True, sucursal__activa=True, categoria__activa=True)
@@ -61,7 +61,7 @@ class PublicProductDetailView(PublicProductMixin, generics.RetrieveAPIView):
 class StaffProductMixin:
     permission_classes = (IsCommerceStaff,)
     serializer_class = StaffProductSerializer
-    queryset = Producto.objects.select_related("sucursal", "categoria")
+    queryset = Producto.objects.select_related("sucursal", "categoria").prefetch_related("sucursal__horarios")
 
     def get_queryset(self):
         return scope_by_branch(super().get_queryset(), self.request.user)

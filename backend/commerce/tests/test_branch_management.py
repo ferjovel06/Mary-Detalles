@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
@@ -58,3 +60,42 @@ class BranchManagementTests(APITestCase):
         duplicate = self.client.post(self.url, {**self.branch_data, "nombre": "Másaya"}, format="json")
         self.assertEqual(duplicate.status_code, 400)
         self.assertIn("nombre", duplicate.data)
+
+    def test_saves_structured_hours_and_formats_public_summary(self):
+        self.client.force_authenticate(self.admin)
+        hours = [
+            {"dia": 0, "apertura": "08:00", "cierre": "17:00"},
+            {"dia": 1, "apertura": "08:00", "cierre": "17:00"},
+        ]
+        created = self.client.post(self.url, {"nombre": "León", "horarios": hours}, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["horarios"], hours)
+
+        detail = f"{self.url}{created.data['id']}/"
+        edited = self.client.patch(detail, {"horarios": json.dumps(hours[:1])}, format="multipart")
+        self.assertEqual(edited.status_code, 200, edited.data)
+        self.assertEqual(edited.data["horario"], "Lunes · 08:00–17:00")
+        self.assertEqual(edited.data["horarios"], hours[:1])
+        public_item = next(
+            item for item in self.client.get(self.public_url).data if item["id"] == created.data["id"]
+        )
+        self.assertEqual(public_item["horario"], edited.data["horario"])
+
+        cleared = self.client.patch(detail, {"horarios": []}, format="json")
+        self.assertEqual(cleared.status_code, 200)
+        self.assertEqual(cleared.data["horario"], "")
+        self.assertEqual(cleared.data["horarios"], [])
+
+    def test_invalid_schedule_leaves_legacy_hours_intact(self):
+        self.client.force_authenticate(self.admin)
+        detail = f"{self.url}{self.branch.pk}/"
+        backwards = {"dia": 0, "apertura": "17:00", "cierre": "08:00"}
+        duplicate = {"dia": 2, "apertura": "08:00", "cierre": "17:00"}
+        for hours in ([backwards], [duplicate, duplicate], [{**duplicate, "dia": 7}]):
+            with self.subTest(hours=hours):
+                response = self.client.patch(detail, {"horarios": hours}, format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("horarios", response.data)
+        self.branch.refresh_from_db()
+        self.assertEqual(self.branch.horario, self.branch_data["horario"])
+        self.assertFalse(self.branch.horarios.exists())

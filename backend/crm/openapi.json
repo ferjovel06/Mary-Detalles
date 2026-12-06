@@ -754,6 +754,9 @@
                     "type": "string",
                     "maxLength": 255
                   },
+                  "horarios": {
+                    "$ref": "#/components/schemas/HorarioSemanal"
+                  },
                   "horario": {
                     "type": "string",
                     "maxLength": 200
@@ -793,6 +796,10 @@
                   "direccion": {
                     "type": "string",
                     "maxLength": 255
+                  },
+                  "horarios": {
+                    "type": "string",
+                    "description": "Arreglo JSON con día, apertura y cierre."
                   },
                   "horario": {
                     "type": "string",
@@ -957,6 +964,9 @@
                     "type": "string",
                     "maxLength": 255
                   },
+                  "horarios": {
+                    "$ref": "#/components/schemas/HorarioSemanal"
+                  },
                   "horario": {
                     "type": "string",
                     "maxLength": 200
@@ -996,6 +1006,10 @@
                   "direccion": {
                     "type": "string",
                     "maxLength": 255
+                  },
+                  "horarios": {
+                    "type": "string",
+                    "description": "Arreglo JSON con día, apertura y cierre."
                   },
                   "horario": {
                     "type": "string",
@@ -1104,6 +1118,9 @@
                     "type": "string",
                     "maxLength": 255
                   },
+                  "horarios": {
+                    "$ref": "#/components/schemas/HorarioSemanal"
+                  },
                   "horario": {
                     "type": "string",
                     "maxLength": 200
@@ -1140,6 +1157,10 @@
                   "direccion": {
                     "type": "string",
                     "maxLength": 255
+                  },
+                  "horarios": {
+                    "type": "string",
+                    "description": "Arreglo JSON con día, apertura y cierre."
                   },
                   "horario": {
                     "type": "string",
@@ -3864,6 +3885,37 @@
           }
         }
       },
+      "HorarioSemanal": {
+        "type": "array",
+        "maxItems": 7,
+        "description": "Un intervalo por día. Una lista vacía retira el horario previo. Si se omite, se conserva.",
+        "items": {
+          "type": "object",
+          "required": [
+            "dia",
+            "apertura",
+            "cierre"
+          ],
+          "properties": {
+            "dia": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6,
+              "description": "0 para lunes y 6 para domingo."
+            },
+            "apertura": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "09:00"
+            },
+            "cierre": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "18:00"
+            }
+          }
+        }
+      },
       "SucursalGestion": {
         "type": "object",
         "properties": {
@@ -3884,6 +3936,9 @@
           "direccion": {
             "type": "string",
             "maxLength": 255
+          },
+          "horarios": {
+            "$ref": "#/components/schemas/HorarioSemanal"
           },
           "horario": {
             "type": "string",
